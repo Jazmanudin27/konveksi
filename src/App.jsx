@@ -46,23 +46,39 @@ export default function App() {
     closeInstallModal,
   } = usePwaInstall();
 
-  // Mode Tampilan: Mobile vs Desktop (Auto-detect layar smartphone < 768px atau pilihan manual)
-  const [isMobileView, setIsMobileView] = useState(() => {
+  // Deteksi otomatis perangkat: HP -> Mobile, Laptop/PC -> Desktop
+  const detectMobileDevice = () => {
+    if (typeof window === 'undefined') return false;
+    const isSmallScreen = window.innerWidth < 768;
+    const isPhoneUA = /Android|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent || ''
+    );
+    return isSmallScreen || (isPhoneUA && window.innerWidth < 1024);
+  };
+
+  const [isMobileView, setIsMobileView] = useState(detectMobileDevice);
+
+  // Otomatis menyesuaikan saat ukuran layar berubah / rotasi HP
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem('konveksi_view_mode');
-      if (saved) return saved === 'mobile';
-      return typeof window !== 'undefined' && window.innerWidth < 768;
-    } catch (_) {
-      return false;
-    }
-  });
+      localStorage.removeItem('konveksi_view_mode');
+    } catch (_) {}
+
+    const handleResize = () => {
+      setIsMobileView(detectMobileDevice());
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleResize);
+    };
+  }, []);
 
   const toggleViewMode = (mobile) => {
     setIsMobileView(mobile);
-    try {
-      localStorage.setItem('konveksi_view_mode', mobile ? 'mobile' : 'desktop');
-    } catch (_) {}
-    // Sinkronisasi data real-time saat berpindah antara mobile & desktop
+    // Sinkronisasi data real-time saat berpindah sementara antara mobile & desktop
     api.getAntrean().then((fresh) => {
       if (Array.isArray(fresh)) setAntreanList(fresh);
     }).catch(() => {});

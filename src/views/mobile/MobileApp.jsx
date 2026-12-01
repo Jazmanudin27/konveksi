@@ -29,6 +29,8 @@ import MobileMenuSheet from './MobileMenuSheet';
 import AddAntreanModalMobile from './AddAntreanModalMobile';
 import LanjutTahapModalMobile from './LanjutTahapModalMobile';
 import MobileNotificationModal from './MobileNotificationModal';
+import DivisiMobile from './DivisiMobile';
+import TimDivisiMobile from './TimDivisiMobile';
 import ScannerModal from '../../components/common/ScannerModal';
 
 // Helper deteksi dan resolusi route aktif dari hash URL browser
@@ -49,6 +51,9 @@ function resolveMobileRouteFromHash(isGudang = false, userRole = 'superadmin') {
       return { tab: 'mutasi', sub: null };
     if (hash === 'products' || hash === 'produk') return { tab: 'produk', sub: null };
     if (hash === 'employees' || hash === 'karyawan') return { tab: 'menu', sub: 'karyawan' };
+    if (hash === 'tim-cutting') return { tab: 'menu', sub: 'tim-cutting' };
+    if (hash === 'tim-qc') return { tab: 'menu', sub: 'tim-qc' };
+    if (hash === 'tim-finishing') return { tab: 'menu', sub: 'tim-finishing' };
     if (hash === 'bahan') return { tab: 'menu', sub: 'bahan' };
     if (hash === 'categories' || hash === 'kategori') return { tab: 'menu', sub: 'kategori' };
     if (hash === 'laporan' || hash === 'laporan-stok-gudang')
@@ -101,6 +106,7 @@ export default function MobileApp({
   onLogout = () => {},
 }) {
   const isGudang = userRole === 'gudang';
+  const isDivisiOperasional = ['cutting', 'qc', 'finishing'].includes(userRole);
   // Tab Navigasi Aktif Mobile: 'home' | 'antrean' | 'mutasi' | 'produk' | 'menu'
   // Diinisialisasi langsung dari URL hash agar saat di-reload tetap di menu tersebut!
   const [mobileRoute, setMobileRoute] = useState(() => resolveMobileRouteFromHash(isGudang, userRole));
@@ -123,6 +129,9 @@ export default function MobileApp({
     if (!isGudang) {
       if (sub) {
         if (sub === 'karyawan') targetHash = 'employees';
+        else if (sub === 'tim-cutting') targetHash = 'tim-cutting';
+        else if (sub === 'tim-qc') targetHash = 'tim-qc';
+        else if (sub === 'tim-finishing') targetHash = 'tim-finishing';
         else if (sub === 'bahan') targetHash = 'bahan';
         else if (sub === 'kategori') targetHash = 'categories';
         else if (sub === 'laporan') targetHash = 'laporan-stok-gudang';
@@ -256,6 +265,48 @@ export default function MobileApp({
     navigateMobile('antrean', null);
   };
 
+  // KHUSUS ROLE CUTTING, QC, FINISHING DI MOBILE: TAMPILAN KERJA DIVISI + SCANNER KAMERA
+  if (isDivisiOperasional) {
+    return (
+      <div className="min-h-screen w-full bg-slate-100 font-sans text-slate-800">
+        <DivisiMobile
+          division={userRole}
+          antreanList={antreanList}
+          currentUser={currentUser}
+          onNextStatus={handleOpenNextStatus}
+          onOpenScanner={() => setIsGlobalScannerOpen(true)}
+          onRefresh={handleRefreshAntrean}
+          onSwitchToDesktop={onSwitchToDesktop}
+          onLogout={onLogout}
+        />
+
+        {selectedNextStatusItem && (
+          <LanjutTahapModalMobile
+            isOpen={Boolean(selectedNextStatusItem)}
+            item={selectedNextStatusItem}
+            employees={employees}
+            products={products}
+            currentUser={currentUser}
+            onClose={() => setSelectedNextStatusItem(null)}
+            onSuccess={handleRefreshAntrean}
+          />
+        )}
+
+        <ScannerModal
+          isOpen={isGlobalScannerOpen}
+          onClose={() => setIsGlobalScannerOpen(false)}
+          division={userRole}
+          antreanList={antreanList}
+          currentUser={currentUser}
+          onActionSuccess={async (item) => {
+            setIsGlobalScannerOpen(false);
+            handleOpenNextStatus(item);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-screen w-full bg-[#f1f5f9] text-slate-800 overflow-hidden font-sans select-none">
       {/* 1. HEADER KHUSUS ADMIN GUDANG: TOP APP BAR DENGAN PROFIL & AKSI */}
@@ -280,6 +331,12 @@ export default function MobileApp({
             title={
               activeSubView === 'karyawan'
                 ? 'Tim & Penjahit'
+                : activeSubView === 'tim-cutting'
+                ? 'Data Tim Cutting'
+                : activeSubView === 'tim-qc'
+                ? 'Data Tim QC'
+                : activeSubView === 'tim-finishing'
+                ? 'Data Tim Finishing'
                 : activeSubView === 'bahan'
                 ? 'Stok Bahan Baku'
                 : activeSubView === 'kategori'
@@ -293,6 +350,12 @@ export default function MobileApp({
             subtitle={
               activeSubView === 'karyawan'
                 ? 'Tenaga Kerja Produksi'
+                : activeSubView === 'tim-cutting'
+                ? 'Master Tim Potong & Akun Login'
+                : activeSubView === 'tim-qc'
+                ? 'Master Tim QC & Akun Login'
+                : activeSubView === 'tim-finishing'
+                ? 'Master Tim Finishing & Akun Login'
                 : activeSubView === 'bahan'
                 ? 'Kain, Benang & Material'
                 : activeSubView === 'kategori'
@@ -306,6 +369,12 @@ export default function MobileApp({
             badgeText={
               activeSubView === 'karyawan'
                 ? `${employees.length} Orang`
+                : activeSubView === 'tim-cutting'
+                ? 'Cutting'
+                : activeSubView === 'tim-qc'
+                ? 'QC'
+                : activeSubView === 'tim-finishing'
+                ? 'Finishing'
                 : activeSubView === 'bahan'
                 ? `${bahan.length} Jenis`
                 : activeSubView === 'kategori'
@@ -376,6 +445,9 @@ export default function MobileApp({
           /* SUB VIEW JIKA DIPILIH DARI MENU SHEET / GRID UNTUK NON-GUDANG */
           <div className="space-y-3 p-3.5">
             {activeSubView === 'karyawan' && <KaryawanMobile employees={employees} />}
+            {activeSubView === 'tim-cutting' && <TimDivisiMobile type="cutting" />}
+            {activeSubView === 'tim-qc' && <TimDivisiMobile type="qc" />}
+            {activeSubView === 'tim-finishing' && <TimDivisiMobile type="finishing" />}
             {activeSubView === 'bahan' && <BahanMobile bahan={bahan} />}
             {activeSubView === 'kategori' && <KategoriMobile categories={categories} />}
             {activeSubView === 'laporan' && <LaporanMobile products={products} />}

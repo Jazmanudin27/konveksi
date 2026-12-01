@@ -12,6 +12,8 @@ import {
   Wallet,
   LogOut,
   ClipboardList,
+  Scissors,
+  PackageCheck,
 } from 'lucide-react';
 import { USER_ROLES } from '../../constants/userRoles';
 
@@ -137,6 +139,54 @@ export default function MobileMenuSheet({
               <div>
                 <div className="font-bold text-slate-900">Stok Bahan Baku</div>
                 <div className="text-[10px] text-slate-500">{bahanCount} Jenis Kain & Material</div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectSubView('tim-cutting');
+                onClose();
+              }}
+              className="p-3 bg-blue-50/70 hover:bg-blue-100 rounded-2xl border border-blue-100 flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+            >
+              <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Scissors className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="font-bold text-slate-900">Tim Cutting</div>
+                <div className="text-[10px] text-slate-500">Master & Akun</div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectSubView('tim-qc');
+                onClose();
+              }}
+              className="p-3 bg-cyan-50/70 hover:bg-cyan-100 rounded-2xl border border-cyan-100 flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+            >
+              <div className="w-8 h-8 rounded-xl bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="font-bold text-slate-900">Tim QC</div>
+                <div className="text-[10px] text-slate-500">Master & Akun</div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectSubView('tim-finishing');
+                onClose();
+              }}
+              className="p-3 bg-teal-50/70 hover:bg-teal-100 rounded-2xl border border-teal-100 flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+            >
+              <div className="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <PackageCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="font-bold text-slate-900">Tim Finishing</div>
+                <div className="text-[10px] text-slate-500">Master & Akun</div>
               </div>
             </button>
 

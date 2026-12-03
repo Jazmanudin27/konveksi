@@ -34,6 +34,7 @@ import {
 import { api } from '../../services/api';
 import { Swal } from '../../utils/swal';
 import CetakSpkModal from './antrean/CetakSpkModal';
+import FormPermintaanMultiModal from './permintaan/FormPermintaanMultiModal';
 
 // Sub-komponen Searchable Select Master Bahan Baku Desktop
 function SearchableBahanSelectDesktop({
@@ -1349,8 +1350,23 @@ export default function PermintaanProduksiGudang({
         </div>
       </div>
 
-      {/* 5. MODAL FORM: INPUT PERMINTAAN PRODUKSI BARU OLEH ADMIN GUDANG (IDENTIK FORM SPK) */}
-      {isModalOpen && (
+      {/* 5. MODAL FORM MULTI-PRODUK & IMPORT EXCEL/CSV (SIMPLE & RAPIH) */}
+      <FormPermintaanMultiModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        products={products}
+        bahan={bahan}
+        sumberOptions={sumberOptions}
+        onOpenManageSumber={() => {
+          setEditingSumberIndex(null);
+          setSumberInputText('');
+          setIsSumberModalOpen(true);
+        }}
+        onSuccess={refreshData}
+      />
+
+      {/* (Legacy single-product modal dinonaktifkan, diganti FormPermintaanMultiModal) */}
+      {false && isModalOpen && (
         <div className="fixed inset-0 z-50 bg-[#f8fafc] flex flex-col overflow-hidden animate-fade-in font-sans">
           {/* Header Full Screen (Clean Dark Modern Slate) */}
           <div className="bg-[#0b1329] text-white px-4 py-2.5 flex items-center justify-between shadow-sm shrink-0 border-b border-slate-800">
@@ -2528,6 +2544,7 @@ export default function PermintaanProduksiGudang({
       <CetakSpkModal
         isOpen={Boolean(selectedCetakSpk)}
         antrean={selectedCetakSpk}
+        antreanList={antreanList}
         products={products}
         onClose={() => setSelectedCetakSpk(null)}
       />

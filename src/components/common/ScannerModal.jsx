@@ -26,6 +26,7 @@ export default function ScannerModal({
   antreanList = [],
   currentUser = null,
   onActionSuccess,
+  autoSubmit = false, // true di Mobile: kamera saja tanpa form input, otomatis langsung simpan ke DB
 }) {
   // Deteksi perangkat: Mobile pakai Kamera, Desktop pakai Mesin Scanner (Laser Gun)
   const isMobile = () => {
@@ -46,6 +47,7 @@ export default function ScannerModal({
   const [cameraError, setCameraError] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [autoSavedCount, setAutoSavedCount] = useState(0);
 
   const videoRef = useRef(null);
   const inputRef = useRef(null);
@@ -55,6 +57,7 @@ export default function ScannerModal({
   const barcodeBufferRef = useRef('');
   const lastKeyTimeRef = useRef(0);
   const lastCameraScanRef = useRef({ raw: '', time: 0 });
+  const isProcessingRef = useRef(false);
 
   // Ref sinkron agar callback kamera & keydown selalu membaca state terbaru
   const matchedItemRef = useRef(null);
@@ -120,12 +123,14 @@ export default function ScannerModal({
   // Reset & inisialisasi mode saat modal dibuka
   useEffect(() => {
     if (isOpen) {
-      const mobileDevice = isMobile();
-      setScanMode(mobileDevice ? 'camera' : 'laser');
+      const useCamera = autoSubmit || isMobile();
+      setScanMode(useCamera ? 'camera' : 'laser');
       resetScanState();
       setIsProcessing(false);
+      isProcessingRef.current = false;
+      setAutoSavedCount(0);
 
-      if (mobileDevice) {
+      if (useCamera) {
         startCamera();
       } else {
         stopCamera();
@@ -138,7 +143,7 @@ export default function ScannerModal({
     return () => {
       stopCamera();
     };
-  }, [isOpen]);
+  }, [isOpen, autoSubmit]);
 
   // Listener keyboard global khusus Mesin Scanner Laser di Desktop
   useEffect(() => {
@@ -279,9 +284,69 @@ export default function ScannerModal({
     );
   };
 
+  // Tentukan tipe aksi otomatis berdasarkan divisi & status item
+  const resolveAutoActionType = (item) => {
+    if (division === 'cutting') {
+      return item.status === 'Menunggu Cutting' ? 'mulai_cutting' : 'selesai_cutting';
+    }
+    if (division === 'jahit') {
+      return item.status === 'Proses Jahit' ? 'serah_qc' : 'ambil_jahit';
+    }
+    if (division === 'qc') return 'proses_qc';
+    if (division === 'finishing') return 'selesai_finishing';
+    return 'auto_next';
+  };
+
+  // Simpan otomatis ke database tanpa form (khusus mode Mobile autoSubmit)
+  const triggerAutoSubmit = async (item) => {
+    if (!item || !onActionSuccess || isProcessingRef.current) return;
+    isProcessingRef.current = true;
+    setIsProcessing(true);
+    try {
+      const actionType = resolveAutoActionType(item);
+      const resultMsg = await onActionSuccess(item, actionType, currentUser);
+      playBeep('success');
+      setAutoSavedCount((prev) => prev + 1);
+      setScanAlert({
+        type: 'success',
+        text:
+          typeof resultMsg === 'string' && resultMsg
+            ? resultMsg
+            : `Tersimpan! ${item.noAntrian} (${item.namaProduk || item.sku}) berhasil diupdate.`,
+      });
+      // Reset otomatis agar langsung siap scan produk berikutnya tanpa tutup kamera
+      setTimeout(() => {
+        matchedItemRef.current = null;
+        scannedUnitsRef.current = [];
+        isUnitModeRef.current = false;
+        setMatchedItem(null);
+        setIsUnitMode(false);
+        setScannedUnits([]);
+        isProcessingRef.current = false;
+        setIsProcessing(false);
+      }, 1300);
+    } catch (err) {
+      playBeep('error');
+      setScanAlert({
+        type: 'error',
+        text: err?.message || 'Gagal menyimpan hasil scan ke database.',
+      });
+      setTimeout(() => {
+        matchedItemRef.current = null;
+        scannedUnitsRef.current = [];
+        isUnitModeRef.current = false;
+        setMatchedItem(null);
+        setIsUnitMode(false);
+        setScannedUnits([]);
+        isProcessingRef.current = false;
+        setIsProcessing(false);
+      }, 1600);
+    }
+  };
+
   // Proses hasil scan QR / Barcode
   const handleCodeScanned = (rawCode, source = 'manual') => {
-    if (!rawCode || isProcessing) return;
+    if (!rawCode || isProcessingRef.current) return;
     const parsed = parseUnitQrValue(rawCode);
     if (!parsed) return;
 
@@ -351,6 +416,9 @@ export default function ScannerModal({
             type: 'success',
             text: `LENGKAP! Semua ${targetQty}/${targetQty} Pcs (${found.namaProduk || found.sku}) sudah terverifikasi.`,
           });
+          if (autoSubmit) {
+            triggerAutoSubmit(found);
+          }
         } else {
           setScanAlert({
             type: 'success',
@@ -375,6 +443,9 @@ export default function ScannerModal({
           type: 'success',
           text: `LENGKAP! 1/1 Pcs (${found.namaProduk || found.sku}) terverifikasi.`,
         });
+        if (autoSubmit) {
+          triggerAutoSubmit(found);
+        }
       } else {
         setScanAlert({
           type: 'success',
@@ -407,6 +478,9 @@ export default function ScannerModal({
       text: `SPK ${found.noAntrian} (${found.namaProduk || found.sku}) ditemukan.`,
     });
     playBeep('success');
+    if (autoSubmit) {
+      triggerAutoSubmit(found);
+    }
   };
 
   const handleInputSubmit = (e) => {
@@ -476,34 +550,36 @@ export default function ScannerModal({
           </div>
         </div>
 
-        {/* TAB TOGGLE: MESIN SCANNER (DESKTOP) VS KAMERA HP (MOBILE) */}
-        <div className="bg-slate-100 p-1.5 flex items-center gap-1 border-b border-slate-200 shrink-0 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => switchScanMode('laser')}
-            className={`flex-1 py-1.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              scanMode === 'laser'
-                ? 'bg-purple-700 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            <BarcodeIcon className="w-4 h-4" />
-            <span>Mesin Scanner (Desktop)</span>
-          </button>
+        {/* TAB TOGGLE: HANYA MUNCUL DI DESKTOP (DI MOBILE LANGSUNG KAMERA OTOMATIS) */}
+        {!autoSubmit && (
+          <div className="bg-slate-100 p-1.5 flex items-center gap-1 border-b border-slate-200 shrink-0 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => switchScanMode('laser')}
+              className={`flex-1 py-1.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                scanMode === 'laser'
+                  ? 'bg-purple-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <BarcodeIcon className="w-4 h-4" />
+              <span>Mesin Scanner (Desktop)</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => switchScanMode('camera')}
-            className={`flex-1 py-1.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              scanMode === 'camera'
-                ? 'bg-purple-700 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            <Camera className="w-4 h-4" />
-            <span>Kamera HP (Mobile)</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => switchScanMode('camera')}
+              className={`flex-1 py-1.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                scanMode === 'camera'
+                  ? 'bg-purple-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <Camera className="w-4 h-4" />
+              <span>Kamera HP (Mobile)</span>
+            </button>
+          </div>
+        )}
 
         {/* BODY CONTENT */}
         <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3 bg-slate-50 flex-1">
@@ -565,28 +641,39 @@ export default function ScannerModal({
             </div>
           )}
 
-          {/* INPUT FIELD SCANNER */}
-          <form onSubmit={handleInputSubmit} className="relative">
-            <div className="flex items-center gap-1.5">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  placeholder="Scan QR Label Produk atau ketik No. SPK lalu Enter..."
-                  value={scanQuery}
-                  onChange={(e) => setScanQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 bg-white border-2 border-purple-300 rounded-xl text-xs sm:text-sm font-mono font-bold text-slate-900 placeholder:font-sans placeholder:font-normal focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-200 shadow-xs"
-                />
+          {/* INPUT FIELD SCANNER: HANYA DI DESKTOP (DI MOBILE TANPA FORM, LANGSUNG KAMERA AUTO-SIMPAN) */}
+          {!autoSubmit && (
+            <form onSubmit={handleInputSubmit} className="relative">
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    placeholder="Scan QR Label Produk atau ketik No. SPK lalu Enter..."
+                    value={scanQuery}
+                    onChange={(e) => setScanQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 bg-white border-2 border-purple-300 rounded-xl text-xs sm:text-sm font-mono font-bold text-slate-900 placeholder:font-sans placeholder:font-normal focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-200 shadow-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl cursor-pointer shadow-xs active:scale-95"
+                >
+                  Scan
+                </button>
               </div>
-              <button
-                type="submit"
-                className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl cursor-pointer shadow-xs active:scale-95"
-              >
-                Scan
-              </button>
+            </form>
+          )}
+
+          {autoSubmit && (
+            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
+              <span>⚡ Mode Otomatis: Scan lengkap langsung simpan</span>
+              <span className="font-mono px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
+                {autoSavedCount} Tersimpan
+              </span>
             </div>
-          </form>
+          )}
 
           {/* NOTIFIKASI STATUS SCAN (ANTI-TUKAR / DUPLIKAT / SUKSES) */}
           {scanAlert && (
@@ -696,13 +783,14 @@ export default function ScannerModal({
                 </div>
               )}
 
-              {/* ACTION SESUAI DIVISI */}
-              <div className="space-y-2">
-                {!isAllUnitsScanned ? (
-                  <div className="w-full py-2.5 px-3 bg-slate-100 border border-slate-300 text-slate-500 font-bold text-xs rounded-xl text-center">
-                    Scan sisa {remainingUnits} QR Pcs lagi untuk membuka tombol proses
-                  </div>
-                ) : (
+              {/* ACTION SESUAI DIVISI (DI MOBILE AUTO-SUBMIT: OTOMATIS SIMPAN TANPA TOMBOL) */}
+              {!autoSubmit && (
+                <div className="space-y-2">
+                  {!isAllUnitsScanned ? (
+                    <div className="w-full py-2.5 px-3 bg-slate-100 border border-slate-300 text-slate-500 font-bold text-xs rounded-xl text-center">
+                      Scan sisa {remainingUnits} QR Pcs lagi untuk membuka tombol proses
+                    </div>
+                  ) : (
                   <>
                     {division === 'jahit' && (
                       <div>
@@ -804,7 +892,8 @@ export default function ScannerModal({
                     )}
                   </>
                 )}
-              </div>
+                </div>
+              )}
             </div>
           )}
         </div>

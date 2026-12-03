@@ -265,6 +265,74 @@ export default function MobileApp({
     navigateMobile('antrean', null);
   };
 
+  // Auto-simpan / update status ke DB langsung saat scan selesai di Mobile (tanpa form!)
+  const handleAutoScanMobile = async (item) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const workerName = currentUser?.nama || 'Operator Mobile';
+    const currentStatus =
+      item.status === 'Sedang Diproses' ? 'Proses Cutting' : item.status;
+    const qty = Math.max(1, Number(item.qty) || 1);
+
+    let nextStatusLabel = '';
+
+    if (currentStatus === 'Menunggu Cutting' || currentStatus === 'Draft') {
+      await api.serahCutting({
+        ids: [item.id],
+        tglSerahCutting: today,
+        timCutting: userRole === 'cutting' ? workerName : (item.timCutting || workerName),
+        tarifCutting: Number(item.tarifCutting) || 1500,
+        catatanCutting: 'Auto-scan QR Mobile',
+      });
+      nextStatusLabel = 'Proses Cutting';
+    } else if (currentStatus === 'Proses Cutting') {
+      await api.serahJahit({
+        ids: [item.id],
+        tglSerahJahit: today,
+        timJahit: userRole === 'jahit' ? workerName : (item.timJahit || 'Tim Jahit'),
+        tarifJahit: Number(item.tarifJahit) || 3500,
+        catatanJahit: 'Auto-scan QR Mobile',
+      });
+      nextStatusLabel = 'Proses Jahit';
+    } else if (currentStatus === 'Proses Jahit') {
+      await api.serahQc({
+        ids: [item.id],
+        tglSerahQc: today,
+        timQc: userRole === 'qc' ? workerName : (item.timQc || 'Tim QC'),
+        tarifQc: Number(item.tarifQc) || 500,
+        catatanQc: 'Auto-scan QR Mobile',
+      });
+      nextStatusLabel = 'Proses QC';
+    } else if (currentStatus === 'Proses QC') {
+      await api.serahFinishing({
+        ids: [item.id],
+        qtyPassQc: qty,
+        qtyRejectQc: 0,
+        catatanRejectQc: '',
+        tglSerahFinishing: today,
+        timFinishing: userRole === 'finishing' ? workerName : (item.timFinishing || 'Tim Finishing'),
+        tarifFinishing: Number(item.tarifFinishing) || 1000,
+        catatanFinishing: 'Auto-scan QR Mobile',
+      });
+      nextStatusLabel = 'Proses Finishing';
+    } else if (currentStatus === 'Proses Finishing') {
+      await api.selesaiFinishing({
+        id: item.id,
+        noAntrian: item.noAntrian || `ANT-${item.id}`,
+        sku: item.sku,
+        qty: Number(item.qtyPassQc || qty),
+        lokasiRak: 'RAK-GUDANG-A1',
+        petugas: workerName,
+        catatan: 'Auto-scan QR Mobile',
+      });
+      nextStatusLabel = 'Menunggu Approval Gudang';
+    } else {
+      throw new Error(`SPK ${item.noAntrian} sudah berstatus "${currentStatus}".`);
+    }
+
+    await handleRefreshAntrean();
+    return `Tersimpan! ${item.noAntrian} (${item.namaProduk || item.sku}) → ${nextStatusLabel}`;
+  };
+
   // KHUSUS ROLE CUTTING, QC, FINISHING DI MOBILE: TAMPILAN KERJA DIVISI + SCANNER KAMERA
   if (isDivisiOperasional) {
     return (
@@ -298,10 +366,8 @@ export default function MobileApp({
           division={userRole}
           antreanList={antreanList}
           currentUser={currentUser}
-          onActionSuccess={async (item) => {
-            setIsGlobalScannerOpen(false);
-            handleOpenNextStatus(item);
-          }}
+          autoSubmit={true}
+          onActionSuccess={handleAutoScanMobile}
         />
       </div>
     );
@@ -606,30 +672,15 @@ export default function MobileApp({
           navigateMobile('produk', null);
         }}
       />
-      {/* 8. MODAL SCANNER QR / BARCODE KAMERA MOBILE */}
+      {/* 8. MODAL SCANNER QR / BARCODE KAMERA MOBILE (AUTO-SIMPAN TANPA FORM) */}
       <ScannerModal
         isOpen={isGlobalScannerOpen}
         onClose={() => setIsGlobalScannerOpen(false)}
-        division={userRole === 'cutting' ? 'cutting' : userRole === 'jahit' ? 'jahit' : 'general'}
+        division={userRole === 'cutting' ? 'cutting' : userRole === 'jahit' ? 'jahit' : userRole === 'qc' ? 'qc' : userRole === 'finishing' ? 'finishing' : 'general'}
         antreanList={antreanList}
         currentUser={currentUser}
-        onActionSuccess={async (item, actionType) => {
-          setIsGlobalScannerOpen(false);
-          if (actionType === 'ambil_jahit') {
-            try {
-              await api.updateAntrean(item.id, {
-                status: 'Proses Jahit',
-                timJahit: currentUser?.nama || 'Penjahit',
-                penjahitId: currentUser?.id || null,
-              });
-              await handleRefreshAntrean();
-            } catch (err) {
-              alert('Gagal mengambil antrean jahit: ' + (err.message || err));
-            }
-          } else {
-            handleOpenNextStatus(item);
-          }
-        }}
+        autoSubmit={true}
+        onActionSuccess={handleAutoScanMobile}
       />
     </div>
   );

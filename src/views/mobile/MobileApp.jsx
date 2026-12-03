@@ -259,9 +259,11 @@ export default function MobileApp({
     }
   };
 
-  // Handler setelah Antrean baru dibuat
-  const handleAntreanCreated = (newItem) => {
-    setAntreanList((prev) => [newItem, ...prev]);
+  // Handler setelah Antrean baru dibuat (mendukung 1 produk maupun multi-produk sekaligus)
+  const handleAntreanCreated = (newItemOrArray) => {
+    const items = Array.isArray(newItemOrArray) ? newItemOrArray : [newItemOrArray];
+    setAntreanList((prev) => [...items, ...prev]);
+    handleRefreshAntrean();
     navigateMobile('antrean', null);
   };
 

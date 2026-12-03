@@ -661,8 +661,8 @@ export default function FormPermintaanMultiModal({
       </div>
 
       {/* BODY */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-        <form id="form-multi-permintaan" onSubmit={handleSubmitAll} className="max-w-6xl mx-auto space-y-3 text-xs">
+      <div className="flex-1 overflow-y-auto p-2.5 sm:p-3 w-full">
+        <form id="form-multi-permintaan" onSubmit={handleSubmitAll} className="w-full space-y-3 text-xs">
           {/* PANEL IMPORT EXCEL / CSV */}
           {showImportPanel && (
             <div className="bg-emerald-50 border-2 border-emerald-300 rounded-xl p-3.5 space-y-3 shadow-xs">

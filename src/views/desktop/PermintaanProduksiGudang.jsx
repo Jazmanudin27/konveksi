@@ -340,23 +340,13 @@ export default function PermintaanProduksiGudang({
   const [productComboboxSearch, setProductComboboxSearch] = useState('');
   const comboboxRef = useRef(null);
 
-  // Sumber Permintaan State & Modal
-  const [sumberOptions, setSumberOptions] = useState(() => {
-    try {
-      const saved = localStorage.getItem('konveksi_sumber_options');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (_) {}
-    return [
-      'Marketplace (Shopee/Tokped)',
-      'Stok Gudang',
-      'PO Pelanggan',
-      'Toko Offline',
-      'Sample / Uji Model',
-    ];
-  });
+  // Sumber Permintaan State (Fixed 4 opsi bersih)
+  const [sumberOptions, setSumberOptions] = useState([
+    'Marketplace',
+    'Stok Gudang',
+    'Penjualan Offline',
+    'Lainnya',
+  ]);
   const [isSumberModalOpen, setIsSumberModalOpen] = useState(false);
   const [sumberInputText, setSumberInputText] = useState('');
   const [editingSumberIndex, setEditingSumberIndex] = useState(null);

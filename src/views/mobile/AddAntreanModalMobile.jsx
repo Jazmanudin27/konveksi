@@ -207,7 +207,7 @@ export default function AddAntreanModalMobile({
   const [header, setHeader] = useState({
     tglMasuk: new Date().toISOString().slice(0, 10),
     deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-    sumberPermintaan: isGudang ? 'Stok Gudang' : 'PO Pelanggan',
+    sumberPermintaan: 'Marketplace',
     noReff: makeBatchReff(),
     prioritas: 'Normal',
     catatan: '',
@@ -226,7 +226,7 @@ export default function AddAntreanModalMobile({
       setHeader({
         tglMasuk: new Date().toISOString().slice(0, 10),
         deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-        sumberPermintaan: 'Marketplace (Shopee/Tokped)',
+        sumberPermintaan: 'Marketplace',
         noReff: makeBatchReff(),
         prioritas: 'Normal',
         catatan: '',
@@ -604,10 +604,10 @@ export default function AddAntreanModalMobile({
                   onChange={(e) => setHeader({ ...header, sumberPermintaan: e.target.value })}
                   className="w-full h-9 px-2 rounded-xl border border-slate-300 bg-white font-semibold"
                 >
-                  <option value="Marketplace (Shopee/Tokped)">Marketplace (Shopee/Tokped)</option>
+                  <option value="Marketplace">Marketplace</option>
                   <option value="Stok Gudang">Stok Gudang</option>
-                  <option value="PO Pelanggan">PO Pelanggan</option>
-                  <option value="Toko Offline">Toko Offline</option>
+                  <option value="Penjualan Offline">Penjualan Offline</option>
+                  <option value="Lainnya">Lainnya</option>
                 </select>
               </div>
             </div>

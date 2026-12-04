@@ -261,21 +261,13 @@ export default function FormPermintaanMultiModal({
     return `REQ-${d}-${r}`;
   };
 
-  // Pastikan opsi Marketplace selalu paling atas
-  const orderedSumberOptions = useMemo(() => {
-    const base =
-      Array.isArray(sumberOptions) && sumberOptions.length > 0
-        ? sumberOptions
-        : ['Marketplace (Shopee/Tokped)', 'Stok Gudang', 'PO Pelanggan', 'Toko Offline', 'Sample / Uji Model'];
-    const mp = base.filter((s) => String(s).toLowerCase().includes('marketplace'));
-    const rest = base.filter((s) => !String(s).toLowerCase().includes('marketplace'));
-    return [...mp, ...rest];
-  }, [sumberOptions]);
+  // Opsi Sumber Permintaan tetap: Marketplace, Stok Gudang, Penjualan Offline, Lainnya
+  const orderedSumberOptions = ['Marketplace', 'Stok Gudang', 'Penjualan Offline', 'Lainnya'];
 
   const [header, setHeader] = useState({
     tglMasuk: todayStr,
     deadline: nextWeekStr,
-    sumberPermintaan: orderedSumberOptions[0] || 'Marketplace (Shopee/Tokped)',
+    sumberPermintaan: 'Marketplace',
     noReff: makeBatchReff(),
     prioritas: 'Normal',
     catatan: '',
@@ -300,7 +292,7 @@ export default function FormPermintaanMultiModal({
       setHeader({
         tglMasuk: new Date().toISOString().slice(0, 10),
         deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-        sumberPermintaan: orderedSumberOptions[0] || 'Marketplace (Shopee/Tokped)',
+        sumberPermintaan: 'Marketplace',
         noReff: makeBatchReff(),
         prioritas: 'Normal',
         catatan: '',
@@ -558,7 +550,7 @@ export default function FormPermintaanMultiModal({
           sku: prod.sku,
           qty,
           prioritas: header.prioritas,
-          deadline: row.deadline || header.deadline,
+          deadline: header.deadline,
           status: 'Menunggu Cutting',
           catatan: combinedNote || (row.noResi ? `Resi: ${row.noResi}` : 'Permintaan produksi gudang'),
           kebutuhanBahan: recipe,
@@ -761,18 +753,9 @@ export default function FormPermintaanMultiModal({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10.5px] font-bold text-slate-700">Sumber</label>
-                  {onOpenManageSumber && (
-                    <button
-                      type="button"
-                      onClick={onOpenManageSumber}
-                      className="text-[10px] text-[#0284c7] hover:underline font-bold cursor-pointer"
-                    >
-                      Kelola
-                    </button>
-                  )}
-                </div>
+                <label className="block text-[10.5px] font-bold text-slate-700 mb-1">
+                  Sumber
+                </label>
                 <select
                   value={header.sumberPermintaan}
                   onChange={(e) => setHeader({ ...header, sumberPermintaan: e.target.value })}
@@ -862,8 +845,7 @@ export default function FormPermintaanMultiModal({
                     <th className="py-2 px-3 min-w-[240px] border-r border-[#3b4c5e]">Produk (SKU)</th>
                     <th className="py-2 px-2.5 w-32 border-r border-[#3b4c5e]">Varian / Ukuran</th>
                     <th className="py-2 px-2 text-center w-28 border-r border-[#3b4c5e]">Qty (Pcs)</th>
-                    <th className="py-2 px-2.5 text-center w-32 border-r border-[#3b4c5e]">Deadline</th>
-                    <th className="py-2 px-2.5 text-right w-32 border-r border-[#3b4c5e]">HPP Bahan/Pcs</th>
+                    <th className="py-2 px-2.5 text-right w-36 border-r border-[#3b4c5e]">HPP Bahan/Pcs</th>
                     <th className="py-2 px-2 text-center w-11"></th>
                   </tr>
                 </thead>
@@ -924,14 +906,6 @@ export default function FormPermintaanMultiModal({
                               +
                             </button>
                           </div>
-                        </td>
-                        <td className="py-1.5 px-2 border-r border-slate-100">
-                          <input
-                            type="date"
-                            value={row.deadline || header.deadline}
-                            onChange={(e) => handleUpdateRow(row.id, 'deadline', e.target.value)}
-                            className="w-full h-7 px-1.5 rounded border border-slate-200 font-mono text-[11px] text-slate-700 bg-white focus:border-[#0284c7] focus:outline-none"
-                          />
                         </td>
                         <td className="py-1.5 px-2.5 text-right border-r border-slate-100 whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">

@@ -159,25 +159,13 @@ export default function Sidebar({
                   <button
                     onClick={() => handleMenuClick("antrean")}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-bold transition-all cursor-pointer text-xs ${
-                      activeMenu === "antrean"
-                        ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-sm font-black"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <ListOrdered className="w-4 h-4 shrink-0 text-amber-400" />
-                    <span>SPK</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleMenuClick("permintaan-produksi")}
-                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer text-xs ${
-                      activeMenu === "permintaan-produksi"
+                      activeMenu === "antrean" || activeMenu === "permintaan-produksi"
                         ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-sm font-black"
                         : "text-slate-300 hover:text-white hover:bg-slate-800/50"
                     }`}
                   >
                     <Warehouse className="w-4 h-4 shrink-0 text-amber-400" />
-                    <span>Permintaan Produksi</span>
+                    <span>Permintaan Gudang</span>
                   </button>
 
                   <button
@@ -506,27 +494,15 @@ export default function Sidebar({
                 </div>
                 <div className="space-y-0.5">
                   <button
-                    onClick={() => handleMenuClick("permintaan-produksi")}
+                    onClick={() => handleMenuClick("antrean")}
                     className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer text-xs ${
-                      activeMenu === "permintaan-produksi"
-                        ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-sm shadow-amber-950"
+                      activeMenu === "antrean" || activeMenu === "permintaan-produksi"
+                        ? "bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-sm shadow-cyan-950"
                         : "text-slate-400 hover:text-white hover:bg-slate-800/50"
                     }`}
                   >
                     <Warehouse className="w-4 h-4 shrink-0 text-amber-400" />
                     <span>1. Permintaan Gudang</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleMenuClick("antrean")}
-                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer text-xs ${
-                      activeMenu === "antrean"
-                        ? "bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-sm shadow-cyan-950"
-                        : "text-slate-400 hover:text-white hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <ListOrdered className="w-4 h-4 shrink-0 text-cyan-400" />
-                    <span>2. SPK Produksi</span>
                   </button>
 
                   <button
@@ -538,7 +514,7 @@ export default function Sidebar({
                     }`}
                   >
                     <ArrowLeftRight className="w-4 h-4 shrink-0 text-sky-400" />
-                    <span>3. Mutasi Bahan Baku</span>
+                    <span>2. Mutasi Bahan Baku</span>
                   </button>
 
                   <button
@@ -550,7 +526,7 @@ export default function Sidebar({
                     }`}
                   >
                     <PackageCheck className="w-4 h-4 shrink-0 text-emerald-400" />
-                    <span>4. Mutasi Gudang Jadi</span>
+                    <span>3. Mutasi Gudang Jadi</span>
                   </button>
                 </div>
               </div>

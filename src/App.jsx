@@ -572,19 +572,7 @@ export default function App() {
               products={products}
             />
           )}
-          {activeMenu === 'permintaan-produksi' && (
-            <PermintaanProduksiGudang
-              antreanList={antreanList}
-              setAntreanList={setAntreanList}
-              products={products}
-              bahan={bahan}
-              jasa={jasa}
-              mutasiGudangJadiList={mutasiGudangJadiList}
-              setMutasiGudangJadiList={setMutasiGudangJadiList}
-              onNavigateToMutasiGudang={() => setActiveMenu('mutasi-gudang-jadi')}
-            />
-          )}
-          {activeMenu === 'antrean' && (
+          {(activeMenu === 'antrean' || activeMenu === 'permintaan-produksi') && (
             <Antrean
               antreanList={antreanList}
               setAntreanList={setAntreanList}

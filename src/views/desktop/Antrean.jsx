@@ -14,6 +14,8 @@ import {
   X,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   RefreshCw,
   FolderOpen,
   Shirt,
@@ -67,6 +69,7 @@ import ModalHistoriCutting from "./antrean/ModalHistoriCutting";
 import CetakSpkModal from "./antrean/CetakSpkModal";
 import ScannerModal from "../../components/common/ScannerModal";
 import ShareTrackingModal from "../../components/common/ShareTrackingModal";
+import FormPermintaanMultiModal from "./permintaan/FormPermintaanMultiModal";
 
 // Sub-komponen Searchable Select Master Bahan Baku Desktop
 function SearchableBahanSelectDesktop({
@@ -394,6 +397,9 @@ export default function Antrean({
   const [shareTrackingItem, setShareTrackingItem] = useState(null);
   const [selectedCetakSpk, setSelectedCetakSpk] = useState(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isMultiModalOpen, setIsMultiModalOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
 
   useEffect(() => {
     if (userRole && userRole !== "superadmin") {
@@ -411,31 +417,16 @@ export default function Antrean({
     }
   }, [propTimFinishingList]);
 
-  // State Manajemen List Sumber Permintaan (Tersinkron ke Database MySQL)
-  const [sumberOptions, setSumberOptions] = useState(() => {
-    try {
-      const cached = localStorage.getItem("konveksi_sumber_permintaan");
-      return cached
-        ? JSON.parse(cached)
-        : [
-            "PO Pelanggan",
-            "Marketplace / Toko",
-            "Stok Gudang",
-            "Rencana Internal",
-          ];
-    } catch (_) {
-      return [
-        "PO Pelanggan",
-        "Marketplace / Toko",
-        "Stok Gudang",
-        "Rencana Internal",
-      ];
-    }
-  });
+  // State Manajemen List Sumber Permintaan (Fixed 4 opsi bersih)
+  const [sumberOptions, setSumberOptions] = useState([
+    "Marketplace",
+    "Stok Gudang",
+    "Penjualan Offline",
+    "Lainnya",
+  ]);
 
-  // Ambil list sumber permintaan real dari database SQLite & Sinkronisasi Antrean Real-time
+  // Sinkronisasi Antrean Real-time dari database
   useEffect(() => {
-    // Sinkronisasi data antrean langsung dari database saat komponen desktop dimuat
     api
       .getAntrean()
       .then((list) => {
@@ -443,21 +434,6 @@ export default function Antrean({
           setAntreanList(list);
           try {
             localStorage.setItem("konveksi_antrean_list", JSON.stringify(list));
-          } catch (_) {}
-        }
-      })
-      .catch(() => {});
-
-    api
-      .getSumberPermintaan()
-      .then((list) => {
-        if (Array.isArray(list) && list.length > 0) {
-          setSumberOptions(list);
-          try {
-            localStorage.setItem(
-              "konveksi_sumber_permintaan",
-              JSON.stringify(list),
-            );
           } catch (_) {}
         }
       })
@@ -2180,21 +2156,62 @@ export default function Antrean({
     });
   }, [antreanList, activeTab, filterSumber, filterPrioritas, searchTerm]);
 
+  const reloadAntrean = async () => {
+    try {
+      const data = await api.getAntrean();
+      if (Array.isArray(data)) {
+        setAntreanList(data);
+        try {
+          localStorage.setItem("konveksi_antrean_list", JSON.stringify(data));
+        } catch (_) {}
+      }
+    } catch (_) {}
+  };
+
+  // Pagination
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIdx = (safePage - 1) * itemsPerPage;
+  const paginatedList = useMemo(
+    () => filteredList.slice(startIdx, startIdx + itemsPerPage),
+    [filteredList, startIdx, itemsPerPage],
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, activeTab, filterSumber, filterPrioritas, itemsPerPage]);
+
+  const pageNumbers = useMemo(() => {
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (safePage > 3) pages.push("...");
+      const start = Math.max(2, safePage - 1);
+      const end = Math.min(totalPages - 1, safePage + 1);
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (safePage < totalPages - 2) pages.push("...");
+      pages.push(totalPages);
+    }
+    return pages;
+  }, [totalPages, safePage]);
+
   return (
     <div className="w-full space-y-2 select-none">
       {/* 1. HEADER CARD (COMPACT SLIM PM STYLE PERSIS MUTASI BAHAN) */}
       <div className="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white rounded-xl py-2 px-3 sm:px-4 shadow-[0_2px_4px_rgba(2,132,199,0.18)] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0 text-white">
-            <ListOrdered className="w-4.5 h-4.5 text-white" />
+            <Warehouse className="w-4.5 h-4.5 text-white" />
           </div>
           <div>
             <div className="flex items-center gap-2 leading-none">
               <h2 className="text-sm sm:text-base font-black text-white tracking-tight">
-                1. SPK (Surat Perintah Kerja) Produksi
+                Permintaan Gudang
               </h2>
               <span className="px-2 py-0.5 rounded-md bg-white/25 text-white text-[10.5px] font-black">
-                TAHAP 1 SOP
+                SPK PRODUKSI
               </span>
               {userRole && userRole !== "superadmin" && (
                 <span className="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10.5px] font-black uppercase tracking-wider shadow-xs">
@@ -2203,7 +2220,7 @@ export default function Antrean({
               )}
             </div>
             <p className="text-xs text-white/90 mt-1 leading-tight font-medium">
-              Pendaftaran Surat Perintah Kerja (SPK) masuk dari PO, restock barang, atau rencana internal
+              Input permintaan produksi multi-produk / import Excel & monitoring proses SPK pabrik
             </p>
           </div>
         </div>
@@ -2227,11 +2244,11 @@ export default function Antrean({
           </button>
 
           <button
-            onClick={handleOpenCreate}
+            onClick={() => setIsMultiModalOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-black shadow-xs transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
-            <span>SPK Baru</span>
+            <span>Buat Permintaan</span>
           </button>
         </div>
       </div>
@@ -2557,13 +2574,13 @@ export default function Antrean({
                       Tidak ada data antrean produksi
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      Klik "SPK Baru" untuk mendaftarkan permintaan
+                      Klik "Buat Permintaan" untuk mendaftarkan permintaan
                       produksi pertama
                     </p>
                   </td>
                 </tr>
               ) : (
-                filteredList.map((item, idx) => {
+                paginatedList.map((item, idx) => {
                   const isUrgent = item.prioritas === "Urgent";
                   const isSelected = selectedIds.includes(item.id);
 
@@ -2584,7 +2601,7 @@ export default function Antrean({
 
                       {/* 1. NO */}
                       <td className="py-2 px-2 text-center text-slate-700 font-bold text-xs sm:text-sm border-r border-slate-200/60">
-                        {idx + 1}
+                        {startIdx + idx + 1}
                       </td>
 
                       {/* 2. NO. ANTREAN & TGL MASUK (GABUNGAN) */}
@@ -2938,26 +2955,86 @@ export default function Antrean({
           </table>
         </div>
 
-        {/* BOTTOM SUMMARY FOOTER */}
-        <div className="bg-[#f8fafc] border-t border-[#cbd5e1] px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between text-xs sm:text-sm text-slate-600 gap-2">
-          <div>
-            Menampilkan{" "}
-            <span className="font-bold text-slate-800">
-              {filteredList.length}
-            </span>{" "}
-            dari{" "}
-            <span className="font-bold text-slate-800">
-              {antreanList.length}
-            </span>{" "}
-            antrean
-          </div>
-          <div className="flex items-center gap-3 font-semibold text-slate-700">
+        {/* BOTTOM PAGINATION & SUMMARY FOOTER */}
+        <div className="bg-[#f8fafc] border-t border-[#cbd5e1] px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-600 gap-2.5">
+          <div className="flex items-center gap-3 flex-wrap">
             <span>
+              Menampilkan{" "}
+              <span className="font-bold text-slate-800">
+                {filteredList.length === 0 ? 0 : startIdx + 1}
+              </span>
+              {" - "}
+              <span className="font-bold text-slate-800">
+                {Math.min(startIdx + itemsPerPage, filteredList.length)}
+              </span>{" "}
+              dari{" "}
+              <span className="font-bold text-slate-800">
+                {filteredList.length}
+              </span>{" "}
+              permintaan
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-500">Per halaman:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                className="px-2 py-1 text-xs font-bold bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#0284c7] cursor-pointer"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+            <span className="font-semibold text-slate-700">
               Total Target:{" "}
               <strong className="text-[#0284c7] font-bold">
                 {stats.totalQty.toLocaleString("id-ID")} Pcs
               </strong>
             </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-0.5 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
+            </button>
+
+            {pageNumbers.map((pg, i) =>
+              pg === "..." ? (
+                <span key={`dots-${i}`} className="px-2 py-1 text-slate-400 font-bold">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={pg}
+                  type="button"
+                  onClick={() => setCurrentPage(pg)}
+                  className={`min-w-[28px] px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    safePage === pg
+                      ? "bg-[#0284c7] text-white border-[#0284c7] shadow-xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {pg}
+                </button>
+              ),
+            )}
+
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-0.5 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </div>
@@ -4158,6 +4235,16 @@ export default function Antrean({
         antreanList={antreanList}
         products={products}
         onClose={() => setSelectedCetakSpk(null)}
+      />
+
+      {/* Modal Form Input Multi-Produk & Import Excel/CSV (sama dengan Permintaan Gudang) */}
+      <FormPermintaanMultiModal
+        isOpen={isMultiModalOpen}
+        onClose={() => setIsMultiModalOpen(false)}
+        products={products}
+        bahan={bahan}
+        sumberOptions={sumberOptions}
+        onSuccess={reloadAntrean}
       />
 
       {/* Modal Scanner Barcode / QR SPK */}

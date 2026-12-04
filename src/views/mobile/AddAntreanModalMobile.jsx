@@ -328,14 +328,51 @@ export default function AddAntreanModalMobile({
       }));
     }
 
-    const normalized = finalItems.map((it) => {
-      const match = products.find((p) => (p.sku || '').toLowerCase() === it.sku.toLowerCase());
-      return { ...it, sku: match ? match.sku : it.sku };
-    });
+    // Hanya masukkan SKU yang ada di Master Produk, lewati yang tidak ada + beri notif
+    const validItems = [];
+    const missingSkuSet = new Set();
+    let skippedRowCount = 0;
 
-    setRows((prev) => [...prev.filter((r) => r.sku), ...normalized]);
+    for (const it of finalItems) {
+      const match = products.find((p) => (p.sku || '').toLowerCase() === it.sku.toLowerCase());
+      if (match) {
+        validItems.push({ ...it, sku: match.sku });
+      } else {
+        missingSkuSet.add(it.sku);
+        skippedRowCount++;
+      }
+    }
+
+    const missingSkus = Array.from(missingSkuSet);
+
+    if (validItems.length > 0) {
+      setRows((prev) => [...prev.filter((r) => r.sku), ...validItems]);
+    }
     setPasteText('');
     setShowImport(false);
+
+    const totalImportedQty = validItems.reduce((s, r) => s + Number(r.qty || 0), 0);
+    if (validItems.length === 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: `${missingSkus.length} SKU Tidak Ada di Master`,
+        text: `Tidak ada data yang masuk (${skippedRowCount} baris dilewati).`,
+      });
+    } else if (missingSkus.length > 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: `Import Selesai (${missingSkus.length} SKU Tidak Ada)`,
+        text: `${validItems.length} baris (${totalImportedQty} Pcs) masuk. ${missingSkus.length} SKU (${skippedRowCount} baris) tidak ada di Master & dilewati.`,
+      });
+    } else {
+      Swal.fire({
+        icon: 'success',
+        title: 'Import Berhasil!',
+        text: `${validItems.length} baris (${totalImportedQty} Pcs) berhasil masuk.`,
+        timer: 1600,
+        showConfirmButton: false,
+      });
+    }
   };
 
   const applyImportedText = (rawText) => {

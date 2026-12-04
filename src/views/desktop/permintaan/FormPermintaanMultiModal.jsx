@@ -416,30 +416,55 @@ export default function FormPermintaanMultiModal({
       }));
     }
 
-    // Cocokkan SKU case-insensitive dengan master produk
-    const normalizedItems = finalItems.map((it) => {
-      const match = products.find((p) => (p.sku || '').toLowerCase() === it.sku.toLowerCase());
-      return {
-        ...it,
-        sku: match ? match.sku : it.sku,
-      };
-    });
+    // Cocokkan SKU dengan master produk: hanya masukkan yang ada di Master, skip yang tidak ada
+    const validItems = [];
+    const missingSkuSet = new Set();
+    let skippedRowCount = 0;
 
-    setRows((prev) => {
-      const existingFilled = prev.filter((r) => r.sku);
-      return [...existingFilled, ...normalizedItems];
-    });
+    for (const it of finalItems) {
+      const match = products.find((p) => (p.sku || '').toLowerCase() === it.sku.toLowerCase());
+      if (match) {
+        validItems.push({ ...it, sku: match.sku });
+      } else {
+        missingSkuSet.add(it.sku);
+        skippedRowCount++;
+      }
+    }
+
+    const missingSkus = Array.from(missingSkuSet);
+
+    if (validItems.length > 0) {
+      setRows((prev) => {
+        const existingFilled = prev.filter((r) => r.sku);
+        return [...existingFilled, ...validItems];
+      });
+    }
     setPasteText('');
     setShowImportPanel(false);
 
-    const totalImportedQty = normalizedItems.reduce((s, r) => s + Number(r.qty || 0), 0);
-    Swal.fire({
-      icon: 'success',
-      title: 'Import Berhasil!',
-      text: `${parsed.length} baris data masuk menjadi ${normalizedItems.length} produk (${totalImportedQty} Pcs).`,
-      timer: 1800,
-      showConfirmButton: false,
-    });
+    const totalImportedQty = validItems.reduce((s, r) => s + Number(r.qty || 0), 0);
+
+    if (validItems.length === 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: `${missingSkus.length} SKU Tidak Ada di Master`,
+        text: `Tidak ada data yang dimasukkan (${skippedRowCount} baris dilewati). Contoh SKU: ${missingSkus.slice(0, 6).join(', ')}${missingSkus.length > 6 ? ', ...' : ''}`,
+      });
+    } else if (missingSkus.length > 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: `Import Selesai (${missingSkus.length} SKU Tidak Ada)`,
+        text: `${validItems.length} baris (${totalImportedQty} Pcs) berhasil masuk. ${missingSkus.length} SKU (${skippedRowCount} baris) tidak ada di Master Produk dan dilewati: ${missingSkus.slice(0, 8).join(', ')}${missingSkus.length > 8 ? ', ...' : ''}`,
+      });
+    } else {
+      Swal.fire({
+        icon: 'success',
+        title: 'Import Berhasil!',
+        text: `${validItems.length} baris produk (${totalImportedQty} Pcs) berhasil masuk.`,
+        timer: 1800,
+        showConfirmButton: false,
+      });
+    }
   };
 
   const applyImportedText = (rawText) => {

@@ -24,6 +24,8 @@ import {
   Tag,
   Boxes,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Shirt,
   Sparkles,
   Settings,
@@ -330,6 +332,8 @@ export default function PermintaanProduksiGudang({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterPrioritas, setFilterPrioritas] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedItemDetail, setSelectedItemDetail] = useState(null);
   const [selectedCetakSpk, setSelectedCetakSpk] = useState(null);
@@ -798,6 +802,35 @@ export default function PermintaanProduksiGudang({
     });
   }, [antreanList, filterStatus, filterPrioritas, searchTerm]);
 
+  // Pagination
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIdx = (safePage - 1) * itemsPerPage;
+  const paginatedList = useMemo(
+    () => filteredList.slice(startIdx, startIdx + itemsPerPage),
+    [filteredList, startIdx, itemsPerPage]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, filterStatus, filterPrioritas, itemsPerPage]);
+
+  const pageNumbers = useMemo(() => {
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (safePage > 3) pages.push('...');
+      const start = Math.max(2, safePage - 1);
+      const end = Math.min(totalPages - 1, safePage + 1);
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (safePage < totalPages - 2) pages.push('...');
+      pages.push(totalPages);
+    }
+    return pages;
+  }, [totalPages, safePage]);
+
   // Statistik KPI Permintaan Gudang
   const stats = useMemo(() => {
     const total = antreanList.length;
@@ -1153,7 +1186,7 @@ export default function PermintaanProduksiGudang({
                   </td>
                 </tr>
               ) : (
-                filteredList.map((item, idx) => {
+                paginatedList.map((item, idx) => {
                   const isUrgent = item.prioritas === 'Urgent';
                   const isReadyForGudang =
                     item.status === 'Menunggu Penerimaan Gudang' || item.status === 'Selesai';
@@ -1162,7 +1195,7 @@ export default function PermintaanProduksiGudang({
                     <tr key={item.id || idx} className="hover:bg-slate-50 transition-colors">
                       {/* NO */}
                       <td className="py-2 px-2 text-center text-slate-600 font-bold font-mono border-r border-slate-200/60">
-                        {idx + 1}
+                        {startIdx + idx + 1}
                       </td>
 
                       {/* NO REQ & TANGGAL */}
@@ -1321,14 +1354,76 @@ export default function PermintaanProduksiGudang({
           </table>
         </div>
 
-        {/* BOTTOM SUMMARY FOOTER */}
-        <div className="bg-[#f8fafc] border-t border-slate-200 px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-600 gap-2">
-          <div>
-            Menampilkan <span className="font-bold text-slate-900">{filteredList.length}</span> dari{' '}
-            <span className="font-bold text-slate-900">{antreanList.length}</span> permintaan produksi
+        {/* BOTTOM PAGINATION & SUMMARY FOOTER */}
+        <div className="bg-[#f8fafc] border-t border-slate-200 px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-600 gap-2.5">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span>
+              Menampilkan{' '}
+              <span className="font-bold text-slate-900">
+                {filteredList.length === 0 ? 0 : startIdx + 1}
+              </span>
+              {' - '}
+              <span className="font-bold text-slate-900">
+                {Math.min(startIdx + itemsPerPage, filteredList.length)}
+              </span>{' '}
+              dari <span className="font-bold text-slate-900">{filteredList.length}</span> permintaan
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-500">Per halaman:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                className="px-2 py-1 text-xs font-bold bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-amber-600 cursor-pointer"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
           </div>
-          <div className="text-slate-400 text-[11px]">
-            * Data tersinkronisasi otomatis dengan Antrean Produksi di Pabrik
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-0.5 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
+            </button>
+
+            {pageNumbers.map((pg, i) =>
+              pg === '...' ? (
+                <span key={`dots-${i}`} className="px-2 py-1 text-slate-400 font-bold">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={pg}
+                  type="button"
+                  onClick={() => setCurrentPage(pg)}
+                  className={`min-w-[28px] px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    safePage === pg
+                      ? 'bg-amber-700 text-white border-amber-700 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {pg}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-0.5 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </div>

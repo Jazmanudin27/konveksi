@@ -887,7 +887,7 @@ export default function PermintaanProduksiGudang({
     if (status === 'Menunggu Cutting') {
       return (
         <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-          Menunggu Cutting (Di Divisi Cutting)
+          Menunggu Cutting
         </span>
       );
     }
@@ -1131,9 +1131,6 @@ export default function PermintaanProduksiGudang({
                 <th className="py-2.5 px-2.5 text-center whitespace-nowrap min-w-[110px] border-r border-[#3b4c5e] text-white font-bold">
                   TARGET QTY
                 </th>
-                <th className="py-2.5 px-2.5 text-center whitespace-nowrap min-w-[110px] border-r border-[#3b4c5e] text-white font-bold">
-                  DEADLINE TARGET
-                </th>
                 <th className="py-2.5 px-3 text-center whitespace-nowrap min-w-[140px] border-r border-[#3b4c5e] text-white font-bold">
                   STATUS DI PABRIK
                 </th>
@@ -1145,7 +1142,7 @@ export default function PermintaanProduksiGudang({
             <tbody className="font-medium text-slate-800 divide-y divide-slate-200">
               {filteredList.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-12 text-center text-slate-400">
+                  <td colSpan="7" className="py-12 text-center text-slate-400">
                     <Warehouse className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
                     <p className="text-xs font-bold text-slate-700">
                       Belum ada permintaan produksi
@@ -1178,6 +1175,12 @@ export default function PermintaanProduksiGudang({
                             <Calendar className="w-3 h-3 text-slate-400" />
                             <span>{item.tglMasuk}</span>
                           </div>
+                          {item.deadline && (
+                            <div className="flex items-center gap-1 text-[10.5px] text-amber-700 font-mono font-semibold">
+                              <Clock className="w-3 h-3 text-amber-500" />
+                              <span>DL: {item.deadline}</span>
+                            </div>
+                          )}
                         </div>
                       </td>
 
@@ -1237,16 +1240,6 @@ export default function PermintaanProduksiGudang({
                             {isUrgent && <Flame className="w-3 h-3 text-rose-600" />}
                             <span>{item.prioritas}</span>
                           </span>
-                        </div>
-                      </td>
-
-                      {/* DEADLINE TARGET */}
-                      <td className="py-2 px-2.5 text-center border-r border-slate-200/60 whitespace-nowrap">
-                        <div className="flex flex-col items-center font-mono text-xs">
-                          <span className="font-bold text-slate-800">
-                            {item.deadline || '-'}
-                          </span>
-                          <span className="text-[10px] text-slate-400">Target Masuk</span>
                         </div>
                       </td>
 

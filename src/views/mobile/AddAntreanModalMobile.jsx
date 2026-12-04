@@ -15,9 +15,16 @@ import {
   AlertCircle,
   ClipboardPaste,
   Warehouse,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Swal } from '../../utils/swal';
+import SetHppBahanModal from '../../components/common/SetHppBahanModal';
+import {
+  parseImportText,
+  parseImportFile,
+  downloadExcelTemplate,
+} from '../../utils/excelImport';
 
 // Helper parse resep bahan produk
 function getProductRecipe(prod) {
@@ -49,90 +56,7 @@ function calcProductBahanHppPerPcs(prod, masterBahan = []) {
   );
 }
 
-function parseIndoDateToIso(str) {
-  if (!str) return null;
-  const s = String(str).trim();
-  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-  const months = {
-    jan: '01', feb: '02', mar: '03', apr: '04', mei: '05', may: '05',
-    jun: '06', jul: '07', agu: '08', ags: '08', aug: '08', sep: '09',
-    okt: '10', oct: '10', nov: '11', des: '12', dec: '12',
-  };
-  const m = s.match(/(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/);
-  if (m) {
-    const mm = months[m[2].toLowerCase().slice(0, 3)];
-    if (mm) return `${m[3]}-${mm}-${m[1].padStart(2, '0')}`;
-  }
-  return null;
-}
-
-function parseImportText(rawText) {
-  const lines = String(rawText || '')
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  if (lines.length === 0) return [];
-
-  const firstLine = lines[0];
-  let sep = ',';
-  if (firstLine.includes('\t')) sep = '\t';
-  else if (firstLine.split(';').length > firstLine.split(',').length) sep = ';';
-
-  const splitRow = (line) =>
-    line.split(sep).map((cell) => cell.trim().replace(/^"|"$/g, '').trim());
-
-  const firstCells = splitRow(firstLine);
-  const lowerFirst = firstCells.map((c) => c.toLowerCase());
-  const hasHeader = lowerFirst.some(
-    (c) =>
-      c.includes('sku') ||
-      c.includes('jumlah') ||
-      c.includes('qty') ||
-      c.includes('resi') ||
-      c.includes('kedaluwarsa')
-  );
-
-  let skuIdx = -1;
-  let qtyIdx = -1;
-  let resiIdx = -1;
-  let deadlineIdx = -1;
-
-  if (hasHeader) {
-    skuIdx = lowerFirst.findIndex((c) => c.includes('sku'));
-    qtyIdx = lowerFirst.findIndex((c) => c.includes('jumlah') || c.includes('qty'));
-    resiIdx = lowerFirst.findIndex((c) => c.includes('resi') || c.includes('reff') || c.includes('order'));
-    deadlineIdx = lowerFirst.findIndex((c) => c.includes('kedaluwarsa') || c.includes('deadline'));
-  } else if (firstCells.length >= 5) {
-    deadlineIdx = 0;
-    resiIdx = 2;
-    skuIdx = 3;
-    qtyIdx = 4;
-  } else if (firstCells.length >= 2) {
-    skuIdx = 0;
-    qtyIdx = 1;
-  }
-
-  if (skuIdx === -1) skuIdx = firstCells.length >= 4 ? 3 : 0;
-  if (qtyIdx === -1) qtyIdx = firstCells.length >= 5 ? 4 : 1;
-
-  const dataLines = hasHeader ? lines.slice(1) : lines;
-  const parsedRows = [];
-
-  for (const line of dataLines) {
-    const cells = splitRow(line);
-    const sku = String(cells[skuIdx] || '').trim();
-    if (!sku) continue;
-    const rawQty = String(cells[qtyIdx] || '1').replace(/[^0-9.,]/g, '').replace(',', '.');
-    const qty = Math.max(1, Math.round(Number(rawQty) || 1));
-    const resi = resiIdx >= 0 ? String(cells[resiIdx] || '').trim() : '';
-    const deadlineRaw = deadlineIdx >= 0 ? String(cells[deadlineIdx] || '').trim() : '';
-    parsedRows.push({ sku, qty, resi, deadlineIso: parseIndoDateToIso(deadlineRaw) });
-  }
-  return parsedRows;
-}
+// (Parser Excel/CSV & Template Excel diimpor dari utils/excelImport.js)
 
 // Picker Produk Bottom-Sheet Mobile
 function MobileProductPicker({ products = [], value = '', onChange }) {
@@ -289,7 +213,8 @@ export default function AddAntreanModalMobile({
     catatan: '',
   });
 
-  const [rows, setRows] = useState([{ id: Date.now(), sku: '', qty: 1, catatan: '' }]);
+  const [rows, setRows] = useState([{ id: Date.now(), sku: '', qty: 1, catatan: '', customRecipe: null }]);
+  const [hppModalRowId, setHppModalRowId] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [mergeSameSku, setMergeSameSku] = useState(true);
@@ -318,7 +243,35 @@ export default function AddAntreanModalMobile({
   };
 
   const handleUpdateRow = (id, field, val) => {
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: val } : r)));
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        if (field === 'sku') return { ...r, sku: val, customRecipe: null };
+        return { ...r, [field]: val };
+      })
+    );
+  };
+
+  const getRowRecipe = (row, prod) => {
+    if (Array.isArray(row.customRecipe)) return row.customRecipe;
+    return getProductRecipe(prod);
+  };
+
+  const getRowHppBahan = (row, prod) => {
+    const rec = getRowRecipe(row, prod);
+    if (!rec || rec.length === 0) return 0;
+    return Math.round(
+      rec.reduce((sum, r) => {
+        const match = bahan.find(
+          (b) =>
+            (r.kodeBahan && b.kodeBahan === r.kodeBahan) ||
+            (b.namaBahan || '').toLowerCase() === (r.namaBahan || '').toLowerCase()
+        );
+        const harga = Number(r.hargaSatuan ?? match?.harga ?? 0);
+        const qty = Number(r.qty ?? r.qtyPerPcs ?? 0);
+        return sum + qty * harga;
+      }, 0)
+    );
   };
 
   const handleRemoveRow = (id) => {
@@ -328,10 +281,9 @@ export default function AddAntreanModalMobile({
     });
   };
 
-  const applyImportedText = (rawText) => {
-    const parsed = parseImportText(rawText);
-    if (parsed.length === 0) {
-      Swal.fire('Format Tidak Terbaca', 'Pastikan data berisi kolom SKU Gudang dan Jumlah.', 'warning');
+  const applyParsedItems = (parsed) => {
+    if (!parsed || parsed.length === 0) {
+      Swal.fire('Format Tidak Terbaca', 'Pastikan file/data berisi kolom SKU Gudang dan Jumlah.', 'warning');
       return;
     }
 
@@ -383,28 +335,25 @@ export default function AddAntreanModalMobile({
     setShowImport(false);
   };
 
-  const handleFileUpload = (e) => {
+  const applyImportedText = (rawText) => {
+    applyParsedItems(parseImportText(rawText));
+  };
+
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => applyImportedText(ev.target?.result || '');
-    reader.readAsText(file);
-    e.target.value = '';
+    try {
+      const parsed = await parseImportFile(file);
+      applyParsedItems(parsed);
+    } catch (err) {
+      Swal.fire('Gagal Membaca File', err.message || 'Pastikan file berformat Excel (.xlsx/.xls) atau CSV.', 'error');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleDownloadTemplate = () => {
-    const csv = [
-      'Waktu Kedaluwarsa,Waktu Cetak,Nomor Resi,SKU Gudang,Jumlah',
-      '06 Des 2026 23:59,01 Des 2026 13:07,JY2451105473,ARU-MAHO-STANDAR,1',
-      '03 Des 2026 23:59,03 Des 2026 13:20,SPXID06575613928C,ARU-MAHO-JUMBO,1',
-    ].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'template_import_permintaan_spk.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadExcelTemplate();
   };
 
   const summary = useMemo(() => {
@@ -419,7 +368,7 @@ export default function AddAntreanModalMobile({
       totalQty += q;
       if (prod) {
         validCount++;
-        totalHppBahan += calcProductBahanHppPerPcs(prod, bahan) * q;
+        totalHppBahan += getRowHppBahan(r, prod) * q;
       } else {
         unknownCount++;
       }
@@ -453,8 +402,8 @@ export default function AddAntreanModalMobile({
         const row = validRows[i];
         const prod = products.find((p) => p.sku === row.sku);
         const qty = Math.max(1, Number(row.qty) || 1);
-        const recipe = getProductRecipe(prod);
-        const hppBahanPerPcs = calcProductBahanHppPerPcs(prod, bahan);
+        const recipe = getRowRecipe(row, prod);
+        const hppBahanPerPcs = getRowHppBahan(row, prod);
         const noAntrian =
           validRows.length > 1
             ? `ANT-${dateCode}-${baseRand}-${i + 1}`
@@ -546,19 +495,19 @@ export default function AddAntreanModalMobile({
                     onClick={handleDownloadTemplate}
                     className="px-2 py-1 rounded-lg bg-white text-emerald-800 border border-emerald-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                   >
-                    <Download className="w-3 h-3" /> Template
+                    <Download className="w-3 h-3" /> Excel
                   </button>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                   >
-                    <Upload className="w-3 h-3" /> Upload CSV
+                    <Upload className="w-3 h-3" /> Upload Excel
                   </button>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,.tsv,.txt"
+                    accept=".xlsx,.xls,.csv,.tsv,.txt"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
@@ -706,7 +655,8 @@ export default function AddAntreanModalMobile({
               const prod = products.find(
                 (p) => (p.sku || '').toLowerCase() === (row.sku || '').toLowerCase()
               );
-              const hppBahan = prod ? calcProductBahanHppPerPcs(prod, bahan) : 0;
+              const hppBahan = prod ? getRowHppBahan(row, prod) : 0;
+              const recipeCount = prod ? getRowRecipe(row, prod).length : 0;
 
               return (
                 <div
@@ -716,9 +666,19 @@ export default function AddAntreanModalMobile({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10.5px] font-black text-slate-400">PRODUK #{idx + 1}</span>
                     {prod && (
-                      <span className="text-[10.5px] font-mono font-bold text-emerald-700">
-                        HPP Bahan: Rp {hppBahan.toLocaleString('id-ID')}/pcs
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10.5px] font-mono font-bold text-emerald-700">
+                          Rp {hppBahan.toLocaleString('id-ID')}/pcs
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setHppModalRowId(row.id)}
+                          className="px-2 py-0.5 rounded-md bg-sky-50 text-[#0284c7] border border-sky-200 text-[10px] font-bold inline-flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <SlidersHorizontal className="w-2.5 h-2.5" />
+                          <span>{recipeCount > 0 ? `Set (${recipeCount})` : 'Set Bahan'}</span>
+                        </button>
+                      </div>
                     )}
                     <button
                       type="button"
@@ -801,6 +761,32 @@ export default function AddAntreanModalMobile({
           </span>
         </button>
       </div>
+
+      {/* MODAL SETTING HPP BAHAN PER PRODUK */}
+      {(() => {
+        const targetRow = rows.find((r) => r.id === hppModalRowId);
+        const targetProd = targetRow
+          ? products.find((p) => (p.sku || '').toLowerCase() === (targetRow.sku || '').toLowerCase())
+          : null;
+        return (
+          <SetHppBahanModal
+            isOpen={Boolean(targetRow && targetProd)}
+            onClose={() => setHppModalRowId(null)}
+            product={targetProd}
+            qtyBatch={targetRow?.qty || 1}
+            initialRecipe={targetRow && targetProd ? getRowRecipe(targetRow, targetProd) : []}
+            masterBahan={bahan}
+            onSave={(cleanedRecipe) => {
+              if (!targetRow) return;
+              setRows((prev) =>
+                prev.map((r) =>
+                  r.id === targetRow.id ? { ...r, customRecipe: cleanedRecipe } : r
+                )
+              );
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

@@ -261,17 +261,28 @@ export default function FormPermintaanMultiModal({
     return `REQ-${d}-${r}`;
   };
 
+  // Pastikan opsi Marketplace selalu paling atas
+  const orderedSumberOptions = useMemo(() => {
+    const base =
+      Array.isArray(sumberOptions) && sumberOptions.length > 0
+        ? sumberOptions
+        : ['Marketplace (Shopee/Tokped)', 'Stok Gudang', 'PO Pelanggan', 'Toko Offline', 'Sample / Uji Model'];
+    const mp = base.filter((s) => String(s).toLowerCase().includes('marketplace'));
+    const rest = base.filter((s) => !String(s).toLowerCase().includes('marketplace'));
+    return [...mp, ...rest];
+  }, [sumberOptions]);
+
   const [header, setHeader] = useState({
     tglMasuk: todayStr,
     deadline: nextWeekStr,
-    sumberPermintaan: 'Stok Gudang',
+    sumberPermintaan: orderedSumberOptions[0] || 'Marketplace (Shopee/Tokped)',
     noReff: makeBatchReff(),
     prioritas: 'Normal',
     catatan: '',
   });
 
   const [rows, setRows] = useState([
-    { id: Date.now(), sku: '', qty: 1, catatan: '', customRecipe: null },
+    { id: Date.now(), noResi: '', sku: '', qty: 1, deadline: '', catatan: '', customRecipe: null },
   ]);
 
   // Modal Setting HPP Bahan per baris produk
@@ -280,7 +291,7 @@ export default function FormPermintaanMultiModal({
   // Import panel state
   const [showImportPanel, setShowImportPanel] = useState(false);
   const [pasteText, setPasteText] = useState('');
-  const [mergeSameSku, setMergeSameSku] = useState(true);
+  const [mergeSameSku, setMergeSameSku] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -289,12 +300,12 @@ export default function FormPermintaanMultiModal({
       setHeader({
         tglMasuk: new Date().toISOString().slice(0, 10),
         deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-        sumberPermintaan: sumberOptions[0] || 'Stok Gudang',
+        sumberPermintaan: orderedSumberOptions[0] || 'Marketplace (Shopee/Tokped)',
         noReff: makeBatchReff(),
         prioritas: 'Normal',
         catatan: '',
       });
-      setRows([{ id: Date.now(), sku: '', qty: 1, catatan: '' }]);
+      setRows([{ id: Date.now(), noResi: '', sku: '', qty: 1, deadline: '', catatan: '', customRecipe: null }]);
       setShowImportPanel(false);
       setPasteText('');
       setSaving(false);
@@ -302,7 +313,10 @@ export default function FormPermintaanMultiModal({
   }, [isOpen]);
 
   const handleAddRow = () => {
-    setRows((prev) => [...prev, { id: Date.now() + Math.random(), sku: '', qty: 1, catatan: '' }]);
+    setRows((prev) => [
+      ...prev,
+      { id: Date.now() + Math.random(), noResi: '', sku: '', qty: 1, deadline: '', catatan: '', customRecipe: null },
+    ]);
   };
 
   const handleUpdateRow = (id, field, val) => {
@@ -340,7 +354,9 @@ export default function FormPermintaanMultiModal({
 
   const handleRemoveRow = (id) => {
     setRows((prev) => {
-      if (prev.length <= 1) return [{ id: Date.now(), sku: '', qty: 1, catatan: '' }];
+      if (prev.length <= 1) {
+        return [{ id: Date.now(), noResi: '', sku: '', qty: 1, deadline: '', catatan: '', customRecipe: null }];
+      }
       return prev.filter((r) => r.id !== id);
     });
   };
@@ -366,8 +382,10 @@ export default function FormPermintaanMultiModal({
         if (!grouped.has(key)) {
           grouped.set(key, {
             id: Date.now() + Math.random(),
+            noResi: item.resi || '',
             sku: item.sku,
             qty: item.qty,
+            deadline: item.deadlineIso || '',
             resis: item.resi ? [item.resi] : [],
           });
         } else {
@@ -378,16 +396,23 @@ export default function FormPermintaanMultiModal({
       }
       finalItems = Array.from(grouped.values()).map((g) => ({
         id: g.id,
+        noResi: g.resis.length === 1 ? g.resis[0] : `${g.resis.length} Resi`,
         sku: g.sku,
         qty: g.qty,
-        catatan: g.resis.length > 0 ? `${g.resis.length} Resi (${g.resis.slice(0, 2).join(', ')}${g.resis.length > 2 ? ', ...' : ''})` : '',
+        deadline: g.deadline,
+        catatan: g.resis.length > 1 ? g.resis.slice(0, 3).join(', ') + (g.resis.length > 3 ? ', ...' : '') : '',
+        customRecipe: null,
       }));
     } else {
+      // Default: 1 baris per Resi & per Produk persis sesuai file import
       finalItems = parsed.map((p, idx) => ({
         id: Date.now() + idx + Math.random(),
+        noResi: p.resi || '',
         sku: p.sku,
         qty: p.qty,
-        catatan: p.resi ? `Resi: ${p.resi}` : '',
+        deadline: p.deadlineIso || '',
+        catatan: '',
+        customRecipe: null,
       }));
     }
 
@@ -504,13 +529,13 @@ export default function FormPermintaanMultiModal({
           noAntrian,
           tglMasuk: header.tglMasuk,
           sumberPermintaan: header.sumberPermintaan,
-          noReff: header.noReff,
+          noReff: (row.noResi && row.noResi.trim()) || header.noReff,
           sku: prod.sku,
           qty,
           prioritas: header.prioritas,
-          deadline: header.deadline,
+          deadline: row.deadline || header.deadline,
           status: 'Menunggu Cutting',
-          catatan: combinedNote || 'Permintaan produksi gudang',
+          catatan: combinedNote || (row.noResi ? `Resi: ${row.noResi}` : 'Permintaan produksi gudang'),
           kebutuhanBahan: recipe,
           totalBiayaBahan: hppBahanPerPcs * qty,
           totalHpp: hppBahanPerPcs * qty,
@@ -728,7 +753,7 @@ export default function FormPermintaanMultiModal({
                   onChange={(e) => setHeader({ ...header, sumberPermintaan: e.target.value })}
                   className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white font-semibold focus:border-[#0284c7] focus:outline-none cursor-pointer"
                 >
-                  {sumberOptions.map((opt) => (
+                  {orderedSumberOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
                   ))}
                 </select>
@@ -808,12 +833,13 @@ export default function FormPermintaanMultiModal({
                 <thead>
                   <tr className="bg-[#2b3a4a] text-white text-[10.5px] font-bold uppercase tracking-wider">
                     <th className="py-2 px-2 text-center w-10 border-r border-[#3b4c5e]">No</th>
-                    <th className="py-2 px-3 min-w-[260px] border-r border-[#3b4c5e]">Produk (SKU)</th>
-                    <th className="py-2 px-2.5 w-36 border-r border-[#3b4c5e]">Varian / Ukuran</th>
-                    <th className="py-2 px-2 text-center w-32 border-r border-[#3b4c5e]">Qty (Pcs)</th>
-                    <th className="py-2 px-2.5 text-right w-28 border-r border-[#3b4c5e]">HPP Bahan/Pcs</th>
-                    <th className="py-2 px-2.5 min-w-[160px] border-r border-[#3b4c5e]">Catatan / Resi</th>
-                    <th className="py-2 px-2 text-center w-12"></th>
+                    <th className="py-2 px-2.5 min-w-[165px] border-r border-[#3b4c5e]">Nomor Resi</th>
+                    <th className="py-2 px-3 min-w-[240px] border-r border-[#3b4c5e]">Produk (SKU)</th>
+                    <th className="py-2 px-2.5 w-32 border-r border-[#3b4c5e]">Varian / Ukuran</th>
+                    <th className="py-2 px-2 text-center w-28 border-r border-[#3b4c5e]">Qty (Pcs)</th>
+                    <th className="py-2 px-2.5 text-center w-32 border-r border-[#3b4c5e]">Deadline</th>
+                    <th className="py-2 px-2.5 text-right w-32 border-r border-[#3b4c5e]">HPP Bahan/Pcs</th>
+                    <th className="py-2 px-2 text-center w-11"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -828,6 +854,15 @@ export default function FormPermintaanMultiModal({
                       <tr key={row.id} className="hover:bg-slate-50/70">
                         <td className="py-1.5 px-2 text-center font-bold text-slate-500 border-r border-slate-100">
                           {idx + 1}
+                        </td>
+                        <td className="py-1.5 px-2 border-r border-slate-100">
+                          <input
+                            type="text"
+                            value={row.noResi || ''}
+                            onChange={(e) => handleUpdateRow(row.id, 'noResi', e.target.value)}
+                            placeholder="No. Resi / Reff..."
+                            className="w-full h-8 px-2 rounded-lg border border-slate-200 font-mono text-[11px] font-bold text-slate-800 bg-slate-50 focus:bg-white focus:border-[#0284c7] focus:outline-none"
+                          />
                         </td>
                         <td className="py-1.5 px-2.5 border-r border-slate-100">
                           <ProductRowSelect
@@ -854,7 +889,7 @@ export default function FormPermintaanMultiModal({
                               required
                               value={row.qty}
                               onChange={(e) => handleUpdateRow(row.id, 'qty', e.target.value)}
-                              className="w-14 h-7 px-1 text-center rounded border border-slate-300 font-mono font-bold text-slate-900 focus:border-[#0284c7] focus:outline-none"
+                              className="w-12 h-7 px-1 text-center rounded border border-slate-300 font-mono font-bold text-slate-900 focus:border-[#0284c7] focus:outline-none"
                             />
                             <button
                               type="button"
@@ -864,6 +899,14 @@ export default function FormPermintaanMultiModal({
                               +
                             </button>
                           </div>
+                        </td>
+                        <td className="py-1.5 px-2 border-r border-slate-100">
+                          <input
+                            type="date"
+                            value={row.deadline || header.deadline}
+                            onChange={(e) => handleUpdateRow(row.id, 'deadline', e.target.value)}
+                            className="w-full h-7 px-1.5 rounded border border-slate-200 font-mono text-[11px] text-slate-700 bg-white focus:border-[#0284c7] focus:outline-none"
+                          />
                         </td>
                         <td className="py-1.5 px-2.5 text-right border-r border-slate-100 whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
@@ -882,15 +925,6 @@ export default function FormPermintaanMultiModal({
                               </button>
                             )}
                           </div>
-                        </td>
-                        <td className="py-1.5 px-2.5 border-r border-slate-100">
-                          <input
-                            type="text"
-                            value={row.catatan}
-                            onChange={(e) => handleUpdateRow(row.id, 'catatan', e.target.value)}
-                            placeholder="Opsional..."
-                            className="w-full h-7 px-2 rounded border border-slate-200 text-[11px] focus:border-[#0284c7] focus:outline-none"
-                          />
                         </td>
                         <td className="py-1.5 px-2 text-center">
                           <button

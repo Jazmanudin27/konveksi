@@ -213,11 +213,11 @@ export default function AddAntreanModalMobile({
     catatan: '',
   });
 
-  const [rows, setRows] = useState([{ id: Date.now(), sku: '', qty: 1, catatan: '', customRecipe: null }]);
+  const [rows, setRows] = useState([{ id: Date.now(), noResi: '', sku: '', qty: 1, deadline: '', catatan: '', customRecipe: null }]);
   const [hppModalRowId, setHppModalRowId] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [pasteText, setPasteText] = useState('');
-  const [mergeSameSku, setMergeSameSku] = useState(true);
+  const [mergeSameSku, setMergeSameSku] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -226,7 +226,7 @@ export default function AddAntreanModalMobile({
       setHeader({
         tglMasuk: new Date().toISOString().slice(0, 10),
         deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-        sumberPermintaan: isGudang ? 'Stok Gudang' : 'Marketplace (Shopee/Tokped)',
+        sumberPermintaan: 'Marketplace (Shopee/Tokped)',
         noReff: makeBatchReff(),
         prioritas: 'Normal',
         catatan: '',
@@ -319,9 +319,12 @@ export default function AddAntreanModalMobile({
     } else {
       finalItems = parsed.map((p, i) => ({
         id: Date.now() + i + Math.random(),
+        noResi: p.resi || '',
         sku: p.sku,
         qty: p.qty,
-        catatan: p.resi ? `Resi: ${p.resi}` : '',
+        deadline: p.deadlineIso || '',
+        catatan: '',
+        customRecipe: null,
       }));
     }
 
@@ -413,13 +416,13 @@ export default function AddAntreanModalMobile({
           noAntrian,
           tglMasuk: header.tglMasuk,
           sumberPermintaan: header.sumberPermintaan,
-          noReff: header.noReff,
+          noReff: (row.noResi && row.noResi.trim()) || header.noReff,
           sku: prod.sku,
           qty,
           prioritas: header.prioritas,
-          deadline: header.deadline,
+          deadline: row.deadline || header.deadline,
           status: 'Menunggu Cutting',
-          catatan: [header.catatan, row.catatan].filter(Boolean).join(' • ') || 'Permintaan produksi mobile',
+          catatan: [header.catatan, row.catatan].filter(Boolean).join(' • ') || (row.noResi ? `Resi: ${row.noResi}` : 'Permintaan produksi mobile'),
           kebutuhanBahan: recipe,
           totalBiayaBahan: hppBahanPerPcs * qty,
           totalHpp: hppBahanPerPcs * qty,
@@ -564,8 +567,8 @@ export default function AddAntreanModalMobile({
                   onChange={(e) => setHeader({ ...header, sumberPermintaan: e.target.value })}
                   className="w-full h-9 px-2 rounded-xl border border-slate-300 bg-white font-semibold"
                 >
+                  <option value="Marketplace (Shopee/Tokped)">Marketplace (Shopee/Tokped)</option>
                   <option value="Stok Gudang">Stok Gudang</option>
-                  <option value="Marketplace (Shopee/Tokped)">Marketplace</option>
                   <option value="PO Pelanggan">PO Pelanggan</option>
                   <option value="Toko Offline">Toko Offline</option>
                 </select>
@@ -724,10 +727,10 @@ export default function AddAntreanModalMobile({
 
                     <input
                       type="text"
-                      value={row.catatan}
-                      onChange={(e) => handleUpdateRow(row.id, 'catatan', e.target.value)}
-                      placeholder="Catatan / Resi..."
-                      className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px]"
+                      value={row.noResi || ''}
+                      onChange={(e) => handleUpdateRow(row.id, 'noResi', e.target.value)}
+                      placeholder="Nomor Resi..."
+                      className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 font-mono text-[11px]"
                     />
                   </div>
                 </div>

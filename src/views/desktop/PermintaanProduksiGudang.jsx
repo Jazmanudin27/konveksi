@@ -350,10 +350,10 @@ export default function PermintaanProduksiGudang({
       }
     } catch (_) {}
     return [
+      'Marketplace (Shopee/Tokped)',
       'Stok Gudang',
       'PO Pelanggan',
       'Toko Offline',
-      'Marketplace (Shopee/Tokped)',
       'Sample / Uji Model',
     ];
   });

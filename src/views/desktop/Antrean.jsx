@@ -398,6 +398,7 @@ export default function Antrean({
   const [selectedCetakSpk, setSelectedCetakSpk] = useState(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isMultiModalOpen, setIsMultiModalOpen] = useState(false);
+  const [editingMultiItem, setEditingMultiItem] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
 
@@ -2244,7 +2245,10 @@ export default function Antrean({
           </button>
 
           <button
-            onClick={() => setIsMultiModalOpen(true)}
+            onClick={() => {
+              setEditingMultiItem(null);
+              setIsMultiModalOpen(true);
+            }}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-black shadow-xs transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
@@ -2437,17 +2441,42 @@ export default function Antrean({
           </select>
         </div>
 
-        <div className="w-full sm:w-40">
-          <select
-            value={filterPrioritas}
-            onChange={(e) => setFilterPrioritas(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#cbd5e1] rounded-lg focus:outline-none focus:border-[#0284c7] text-[#334155] cursor-pointer"
-          >
-            <option value="">Semua Prioritas</option>
-            <option value="Urgent">Urgent</option>
-            <option value="Normal">Normal</option>
-            <option value="Low">Low</option>
-          </select>
+        <div className="flex items-center gap-1 p-0.5 bg-slate-100 border border-[#cbd5e1] rounded-lg shrink-0 w-full sm:w-auto justify-between sm:justify-start">
+          {[
+            { value: "", label: "Semua" },
+            { value: "Urgent", label: "Urgent" },
+            { value: "Normal", label: "Normal" },
+            { value: "Low", label: "Low" },
+          ].map((opt) => {
+            const active = filterPrioritas === opt.value;
+            const activeClass =
+              opt.value === "Urgent"
+                ? "bg-rose-600 text-white shadow-xs"
+                : opt.value === "Normal"
+                  ? "bg-[#0284c7] text-white shadow-xs"
+                  : opt.value === "Low"
+                    ? "bg-slate-600 text-white shadow-xs"
+                    : "bg-white text-slate-800 shadow-xs";
+            return (
+              <button
+                key={opt.value || "ALL"}
+                type="button"
+                onClick={() => setFilterPrioritas(opt.value)}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                  active
+                    ? activeClass
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+                }`}
+              >
+                {opt.value === "Urgent" && (
+                  <Flame
+                    className={`w-3 h-3 ${active ? "text-white" : "text-rose-500"}`}
+                  />
+                )}
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -2678,19 +2707,6 @@ export default function Antrean({
                                 </span>
                               </>
                             )}
-                            {Array.isArray(item.kebutuhanBahan) &&
-                              item.kebutuhanBahan.length > 0 && (
-                                <>
-                                  <span className="text-slate-400">•</span>
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-amber-50 text-amber-900 border border-amber-300 font-bold text-[10.5px]">
-                                    <Layers className="w-3 h-3 text-amber-600" />
-                                    <span>
-                                      {item.kebutuhanBahan.length}{" "}
-                                      Bahan/Aksesoris
-                                    </span>
-                                  </span>
-                                </>
-                              )}
                           </div>
                         </div>
                       </td>
@@ -2912,9 +2928,12 @@ export default function Antrean({
                           {item.status === "Menunggu Cutting" ? (
                             <>
                               <button
-                                onClick={() => handleOpenEdit(item)}
+                                onClick={() => {
+                                  setEditingMultiItem(item);
+                                  setIsMultiModalOpen(true);
+                                }}
                                 className="w-8 h-8 rounded-lg bg-[#ea580c] hover:bg-[#c2410c] text-white flex items-center justify-center transition-all cursor-pointer shadow-md hover:shadow-lg active:scale-95 shrink-0"
-                                title="Edit Antrean"
+                                title="Edit Permintaan"
                               >
                                 <Pencil className="w-4 h-4 text-white stroke-[2.2]" />
                               </button>
@@ -4229,10 +4248,14 @@ export default function Antrean({
         onClose={() => setSelectedCetakSpk(null)}
       />
 
-      {/* Modal Form Input Multi-Produk & Import Excel/CSV (sama dengan Permintaan Gudang) */}
+      {/* Modal Form Input / Edit Multi-Produk & Import Excel/CSV */}
       <FormPermintaanMultiModal
         isOpen={isMultiModalOpen}
-        onClose={() => setIsMultiModalOpen(false)}
+        onClose={() => {
+          setIsMultiModalOpen(false);
+          setEditingMultiItem(null);
+        }}
+        editItem={editingMultiItem}
         products={products}
         bahan={bahan}
         sumberOptions={sumberOptions}

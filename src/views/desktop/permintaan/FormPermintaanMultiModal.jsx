@@ -251,7 +251,9 @@ export default function FormPermintaanMultiModal({
   sumberOptions = [],
   onOpenManageSumber,
   onSuccess,
+  editItem = null,
 }) {
+  const isEdit = Boolean(editItem);
   const todayStr = new Date().toISOString().slice(0, 10);
   const nextWeekStr = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -289,20 +291,54 @@ export default function FormPermintaanMultiModal({
 
   useEffect(() => {
     if (isOpen) {
-      setHeader({
-        tglMasuk: new Date().toISOString().slice(0, 10),
-        deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-        sumberPermintaan: 'Marketplace',
-        noReff: makeBatchReff(),
-        prioritas: 'Normal',
-        catatan: '',
-      });
-      setRows([{ id: Date.now(), noResi: '', sku: '', qty: 1, deadline: '', catatan: '', customRecipe: null }]);
+      if (editItem) {
+        let parsedRecipe = null;
+        if (Array.isArray(editItem.kebutuhanBahan) && editItem.kebutuhanBahan.length > 0) {
+          parsedRecipe = editItem.kebutuhanBahan;
+        } else if (typeof editItem.kebutuhanBahan === 'string' && editItem.kebutuhanBahan.trim()) {
+          try {
+            const p = JSON.parse(editItem.kebutuhanBahan);
+            if (Array.isArray(p) && p.length > 0) parsedRecipe = p;
+          } catch (_) {}
+        }
+        const matchedSumber = orderedSumberOptions.includes(editItem.sumberPermintaan)
+          ? editItem.sumberPermintaan
+          : 'Marketplace';
+        setHeader({
+          tglMasuk: editItem.tglMasuk || new Date().toISOString().slice(0, 10),
+          deadline: editItem.deadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+          sumberPermintaan: matchedSumber,
+          noReff: editItem.noReff && editItem.noReff !== '-' ? editItem.noReff : (editItem.noAntrian || ''),
+          prioritas: editItem.prioritas || 'Normal',
+          catatan: editItem.catatan || '',
+        });
+        setRows([
+          {
+            id: editItem.id || Date.now(),
+            noResi: editItem.noReff && editItem.noReff !== '-' ? editItem.noReff : '',
+            sku: editItem.sku || '',
+            qty: Number(editItem.qty) || 1,
+            deadline: '',
+            catatan: '',
+            customRecipe: parsedRecipe,
+          },
+        ]);
+      } else {
+        setHeader({
+          tglMasuk: new Date().toISOString().slice(0, 10),
+          deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+          sumberPermintaan: 'Marketplace',
+          noReff: makeBatchReff(),
+          prioritas: 'Normal',
+          catatan: '',
+        });
+        setRows([{ id: Date.now(), noResi: '', sku: '', qty: 1, deadline: '', catatan: '', customRecipe: null }]);
+      }
       setShowImportPanel(false);
       setPasteText('');
       setSaving(false);
     }
-  }, [isOpen]);
+  }, [isOpen, editItem]);
 
   const handleAddRow = () => {
     setRows((prev) => [
@@ -525,6 +561,51 @@ export default function FormPermintaanMultiModal({
 
     setSaving(true);
     try {
+      if (isEdit && editItem) {
+        const row = validRows[0];
+        const prod = products.find(
+          (p) => (p.sku || '').toLowerCase() === (row.sku || '').toLowerCase()
+        );
+        const qty = Math.max(1, Number(row.qty) || 1);
+        const recipe = getRowRecipe(row, prod);
+        const hppBahanPerPcs = getRowHppBahan(row, prod);
+
+        const payload = {
+          ...editItem,
+          tglMasuk: header.tglMasuk,
+          sumberPermintaan: header.sumberPermintaan,
+          noReff: (row.noResi && row.noResi.trim()) || header.noReff,
+          sku: prod.sku,
+          namaProduk: prod.nama || prod.namaProduk || prod.nama_produk || editItem.namaProduk || '-',
+          kategori: prod.kategori || editItem.kategori || '-',
+          varian: prod.varian || editItem.varian || '-',
+          ukuran: prod.ukuran || editItem.ukuran || '-',
+          skuBahan: prod.skuBahan || prod.sku_bahan || editItem.skuBahan || '-',
+          qty,
+          prioritas: header.prioritas,
+          deadline: header.deadline,
+          catatan: header.catatan || '',
+          kebutuhanBahan: recipe,
+          totalBiayaBahan: hppBahanPerPcs * qty,
+          totalHpp: hppBahanPerPcs * qty,
+          hppPerPcs: hppBahanPerPcs,
+        };
+
+        await api.updateAntrean(editItem.id, payload);
+
+        Swal.fire({
+          icon: 'success',
+          title: 'Perubahan Tersimpan!',
+          text: `Data permintaan ${editItem.noAntrian || ''} berhasil diperbarui.`,
+          timer: 1600,
+          showConfirmButton: false,
+        });
+
+        if (onSuccess) await onSuccess([payload]);
+        onClose();
+        return;
+      }
+
       const dateCode = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       const baseRand = Math.floor(100 + Math.random() * 800);
       const createdItems = [];
@@ -601,28 +682,34 @@ export default function FormPermintaanMultiModal({
             </div>
             <div className="min-w-0">
               <h3 className="font-extrabold text-sm text-white leading-tight truncate">
-                Input Permintaan Produksi (Multi-Produk)
+                {isEdit
+                  ? `Edit Permintaan Produksi (${editItem?.noAntrian || ''})`
+                  : 'Input Permintaan Produksi (Multi-Produk)'}
               </h3>
               <p className="text-[10.5px] text-slate-400 leading-none mt-0.5 truncate">
-                Bisa input banyak produk dalam 1 SPK atau import langsung dari Excel / CSV
+                {isEdit
+                  ? 'Perbarui data produk, qty, deadline, sumber, atau resep HPP bahan'
+                  : 'Bisa input banyak produk dalam 1 SPK atau import langsung dari Excel / CSV'}
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowImportPanel((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-              showImportPanel
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-            }`}
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Import Excel / CSV</span>
-          </button>
+          {!isEdit && (
+            <button
+              type="button"
+              onClick={() => setShowImportPanel((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                showImportPanel
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Import Excel / CSV</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -826,14 +913,16 @@ export default function FormPermintaanMultiModal({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddRow}
-                className="px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-xs flex items-center gap-1 cursor-pointer shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Tambah Produk</span>
-              </button>
+              {!isEdit && (
+                <button
+                  type="button"
+                  onClick={handleAddRow}
+                  className="px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-xs flex items-center gap-1 cursor-pointer shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Tambah Produk</span>
+                </button>
+              )}
             </div>
 
             <div className="overflow-x-auto">
@@ -926,14 +1015,16 @@ export default function FormPermintaanMultiModal({
                           </div>
                         </td>
                         <td className="py-1.5 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveRow(row.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-                            title="Hapus Baris"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {!isEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveRow(row.id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                              title="Hapus Baris"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -979,6 +1070,8 @@ export default function FormPermintaanMultiModal({
             <span>
               {saving
                 ? 'Menyimpan...'
+                : isEdit
+                ? 'Simpan Perubahan'
                 : `Simpan ${summary.validCount > 0 ? `${summary.validCount} Produk ` : ''}ke Antrean`}
             </span>
           </button>

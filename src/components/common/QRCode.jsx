@@ -32,7 +32,7 @@ export default function QRCode({
   }
 
   const { moduleCount, modules } = qr;
-  const margin = includeMargin ? 2 : 0;
+  const margin = includeMargin ? 4 : 2;
   const viewBoxSize = moduleCount + margin * 2;
 
   const rects = [];

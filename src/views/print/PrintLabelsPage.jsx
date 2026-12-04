@@ -205,7 +205,7 @@ export default function PrintLabelsPage({ antreanId }) {
 
               {/* QR Code Unik Per Pcs */}
               <div className="bg-white p-1">
-                <QRCode value={lbl.qrValue} size={124} includeMargin={false} />
+                <QRCode value={lbl.qrValue} size={136} includeMargin={true} />
               </div>
 
               {/* Nama Produk & SKU */}

@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Plus, Scissors, ChevronRight, Share2, Boxes, Shirt, Camera } from 'lucide-react';
+import { Search, Plus, Scissors, ChevronRight, Share2, Boxes, Shirt, Camera, QrCode } from 'lucide-react';
 import ShareTrackingModal from '../../components/common/ShareTrackingModal';
 import ScannerModal from '../../components/common/ScannerModal';
+import CetakSpkModal from '../desktop/antrean/CetakSpkModal';
 
 export default function AntreanMobile({
   antreanList = [],
@@ -14,6 +15,7 @@ export default function AntreanMobile({
   const [antreanSearch, setAntreanSearch] = useState('');
   const [antreanFilterStatus, setAntreanFilterStatus] = useState(isCutting ? 'Menunggu Cutting' : 'SEMUA');
   const [shareItem, setShareItem] = useState(null);
+  const [qrItem, setQrItem] = useState(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const normalizedList = useMemo(() => {
@@ -337,8 +339,17 @@ export default function AntreanMobile({
                   <span className="font-black text-slate-900">{item.qty || 50} Pcs</span>
                 </div>
 
-                {/* Aksi Cepat Buka Modal Serah Tahapan SOP & Share Tracking */}
+                {/* Aksi Cepat Buka Modal QR, Serah Tahapan SOP & Share Tracking */}
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setQrItem(item)}
+                    className="p-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-700 active:scale-95 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                    title="Lihat Label QR Code"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-amber-700" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setShareItem(item)}
@@ -421,6 +432,15 @@ export default function AntreanMobile({
             onNextStatus(item);
           }
         }}
+      />
+
+      {/* Modal QR Code Label (Khusus Mobile langsung tampil Modal) */}
+      <CetakSpkModal
+        isOpen={Boolean(qrItem)}
+        antrean={qrItem}
+        antreanList={normalizedList}
+        onClose={() => setQrItem(null)}
+        forceModal={true}
       />
 
       {/* Modal Share Tracking Link Customer */}

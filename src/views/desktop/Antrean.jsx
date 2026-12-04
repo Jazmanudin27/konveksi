@@ -2606,7 +2606,7 @@ export default function Antrean({
 
                       {/* 2. NO. ANTREAN & TGL MASUK (GABUNGAN) */}
                       <td className="py-2 px-3 border-r border-slate-200/60 whitespace-nowrap">
-                        <div className="flex flex-col gap-1">
+                        <div className="flex flex-col gap-0.5">
                           <span className="font-mono font-bold text-xs sm:text-[13px] text-[#0284c7]">
                             {item.noAntrian}
                           </span>
@@ -2614,6 +2614,12 @@ export default function Antrean({
                             <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             <span className="font-mono">{item.tglMasuk}</span>
                           </div>
+                          {item.deadline && (
+                            <div className="flex items-center gap-1.5 text-amber-700 text-[11px] font-mono font-semibold">
+                              <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                              <span>DL: {item.deadline}</span>
+                            </div>
+                          )}
                         </div>
                       </td>
 
@@ -2712,14 +2718,6 @@ export default function Antrean({
                             )}
                             <span>{item.prioritas}</span>
                           </span>
-
-                          {/* Info HPP per Pcs */}
-                          {Number(item.hppPerPcs) > 0 && (
-                            <span className="text-[10px] font-mono font-extrabold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-300">
-                              HPP: Rp{" "}
-                              {Number(item.hppPerPcs).toLocaleString("id-ID")}
-                            </span>
-                          )}
                         </div>
                       </td>
 
@@ -2757,32 +2755,26 @@ export default function Antrean({
                                 : item.status}
                           </span>
 
-                          {/* Tanggal Update / Masuk Tahapan Proses */}
-                          <div className="flex items-center gap-1 text-[11px] text-slate-600 font-mono">
-                            <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span>
-                              {item.status === "Proses Finishing"
-                                ? item.tglSerahFinishing || item.tglMasuk
-                                : item.status === "Proses QC"
-                                  ? item.tglSerahQc || item.tglMasuk
-                                  : item.status === "Proses Jahit"
-                                    ? item.tglSerahJahit || item.tglMasuk
-                                    : item.status === "Proses Cutting" ||
-                                        item.status === "Sedang Diproses"
-                                      ? item.tglSerahCutting || item.tglMasuk
-                                      : item.status === "Selesai" ||
-                                          item.status ===
-                                            "Menunggu Penerimaan Gudang"
-                                        ? item.tglSerahGudang || item.tglMasuk
-                                        : item.tglMasuk}
-                            </span>
-                          </div>
-
-                          {/* Estimasi Selesai / Deadline */}
-                          {item.deadline && (
-                            <div className="flex items-center gap-1 text-[10.5px] text-slate-500 font-mono">
-                              <Clock className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span>s/d {item.deadline}</span>
+                          {/* Tanggal Update Tahapan Proses (tampil jika sudah jalan proses) */}
+                          {item.status !== "Menunggu Cutting" && (
+                            <div className="flex items-center gap-1 text-[11px] text-slate-600 font-mono">
+                              <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>
+                                {item.status === "Proses Finishing"
+                                  ? item.tglSerahFinishing || item.tglMasuk
+                                  : item.status === "Proses QC"
+                                    ? item.tglSerahQc || item.tglMasuk
+                                    : item.status === "Proses Jahit"
+                                      ? item.tglSerahJahit || item.tglMasuk
+                                      : item.status === "Proses Cutting" ||
+                                          item.status === "Sedang Diproses"
+                                        ? item.tglSerahCutting || item.tglMasuk
+                                        : item.status === "Selesai" ||
+                                            item.status ===
+                                              "Menunggu Penerimaan Gudang"
+                                          ? item.tglSerahGudang || item.tglMasuk
+                                          : item.tglMasuk}
+                              </span>
                             </div>
                           )}
                         </div>

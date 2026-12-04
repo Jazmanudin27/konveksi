@@ -1,6 +1,236 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { X, Plus, Trash2, Layers, Check, Save } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  X,
+  Plus,
+  Trash2,
+  Layers,
+  Check,
+  Save,
+  Search,
+  ChevronDown,
+  Package,
+} from 'lucide-react';
 import { api } from '../../services/api';
+
+// Format angka ke ribuan Indonesia: 98000 -> "98.000"
+function formatRupiahInput(num) {
+  const n = Number(num) || 0;
+  if (n <= 0) return '';
+  return n.toLocaleString('id-ID');
+}
+
+// Searchable Dropdown Master Bahan Baku
+function SearchableBahanPicker({
+  masterBahan = [],
+  valueKode = '',
+  valueNama = '',
+  disabledKodes = [],
+  onSelect,
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const btnRef = useRef(null);
+  const dropRef = useRef(null);
+  const inputRef = useRef(null);
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 360, openUp: false });
+
+  const selected = useMemo(
+    () =>
+      masterBahan.find(
+        (b) =>
+          (valueKode && b.kodeBahan === valueKode) ||
+          (valueNama && (b.namaBahan || '').toLowerCase() === valueNama.toLowerCase())
+      ) || null,
+    [masterBahan, valueKode, valueNama]
+  );
+
+  const filtered = useMemo(() => {
+    if (!query.trim()) return masterBahan.slice(0, 80);
+    const q = query.toLowerCase();
+    return masterBahan
+      .filter(
+        (b) =>
+          (b.namaBahan || '').toLowerCase().includes(q) ||
+          (b.kodeBahan || '').toLowerCase().includes(q) ||
+          (b.satuan || '').toLowerCase().includes(q) ||
+          (b.supplier || '').toLowerCase().includes(q)
+      )
+      .slice(0, 80);
+  }, [masterBahan, query]);
+
+  const updateCoords = () => {
+    if (!btnRef.current) return;
+    const rect = btnRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < 270 && rect.top > 270;
+    setCoords({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left: Math.max(10, Math.min(rect.left, window.innerWidth - 380)),
+      width: Math.max(360, rect.width),
+      openUp,
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    setTimeout(() => inputRef.current?.focus(), 40);
+    const onMove = () => updateCoords();
+    const onClickOut = (e) => {
+      if (
+        btnRef.current &&
+        !btnRef.current.contains(e.target) &&
+        dropRef.current &&
+        !dropRef.current.contains(e.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
+    document.addEventListener('mousedown', onClickOut);
+    return () => {
+      window.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
+      document.removeEventListener('mousedown', onClickOut);
+    };
+  }, [open]);
+
+  return (
+    <div className="relative w-full">
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={() => {
+          if (!open) {
+            updateCoords();
+            setQuery('');
+          }
+          setOpen((prev) => !prev);
+        }}
+        className={`w-full h-9 px-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+          selected
+            ? 'bg-sky-50/60 border-sky-300 hover:bg-sky-50'
+            : 'bg-white border-slate-300 hover:border-[#0284c7]'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0 truncate">
+          <Search className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+          {selected ? (
+            <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <span className="font-mono font-bold text-[10.5px] text-sky-800 bg-white px-1.5 py-0.5 rounded-md border border-sky-200 shrink-0">
+                {selected.kodeBahan}
+              </span>
+              <span className="font-bold text-slate-900 text-xs truncate">
+                {selected.namaBahan}
+              </span>
+              <span className="text-[10.5px] text-slate-500 font-mono shrink-0 hidden sm:inline">
+                (Stok: {selected.stok ?? 0} {selected.satuan})
+              </span>
+            </div>
+          ) : (
+            <span className="text-xs text-slate-400 font-medium truncate">
+              {valueNama || 'Cari & pilih bahan baku...'}
+            </span>
+          )}
+        </div>
+        <ChevronDown
+          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180 text-[#0284c7]' : ''}`}
+        />
+      </button>
+
+      {open && (
+        <div
+          ref={dropRef}
+          style={{
+            position: 'fixed',
+            top: coords.openUp ? undefined : `${coords.top}px`,
+            bottom: coords.openUp ? `${window.innerHeight - coords.top}px` : undefined,
+            left: `${coords.left}px`,
+            width: `${Math.min(coords.width, window.innerWidth - 20)}px`,
+            zIndex: 99999,
+          }}
+          className="bg-white rounded-2xl shadow-2xl border border-slate-200 p-2.5 space-y-2"
+        >
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              ref={inputRef}
+              type="text"
+              placeholder="Ketik kode atau nama bahan (kain, benang, kancing...)"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:border-[#0284c7] focus:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-100">
+            {filtered.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">
+                Bahan baku tidak ditemukan
+              </div>
+            ) : (
+              filtered.map((b) => {
+                const isSel = selected && selected.kodeBahan === b.kodeBahan;
+                const isUsed = !isSel && disabledKodes.includes(b.kodeBahan);
+                return (
+                  <button
+                    key={b.id || b.kodeBahan}
+                    type="button"
+                    disabled={isUsed}
+                    onClick={() => {
+                      if (isUsed) return;
+                      onSelect(b);
+                      setOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
+                      isUsed
+                        ? 'bg-slate-50 text-slate-400 opacity-55 cursor-not-allowed'
+                        : isSel
+                        ? 'bg-sky-50 text-sky-950 font-bold cursor-pointer'
+                        : 'hover:bg-slate-50 text-slate-800 cursor-pointer'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-[10px] text-[#0284c7] bg-white px-1.5 py-0.2 rounded border border-sky-200">
+                          {b.kodeBahan}
+                        </span>
+                        <span className="font-bold text-xs truncate">{b.namaBahan}</span>
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 font-mono flex items-center gap-2 mt-0.5">
+                        <span className={Number(b.stok ?? 0) <= 10 ? 'text-rose-600 font-bold' : 'text-emerald-700'}>
+                          Stok: {b.stok ?? 0} {b.satuan}
+                        </span>
+                        <span>•</span>
+                        <span className="font-bold text-slate-700">
+                          Rp {Number(b.harga || 0).toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                    </div>
+                    {isSel ? (
+                      <Check className="w-4 h-4 text-[#0284c7] shrink-0" />
+                    ) : isUsed ? (
+                      <span className="text-[10px] font-bold text-amber-600 shrink-0">Sudah Dipilih</span>
+                    ) : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function SetHppBahanModal({
   isOpen,
@@ -9,7 +239,7 @@ export default function SetHppBahanModal({
   qtyBatch = 1,
   initialRecipe = [],
   masterBahan = [],
-  onSave, // (cleanedRecipe, hppPerPcs) => void
+  onSave,
 }) {
   const [items, setItems] = useState([]);
   const [saveToMaster, setSaveToMaster] = useState(true);
@@ -58,12 +288,10 @@ export default function SetHppBahanModal({
     ]);
   };
 
-  const handleSelectBahan = (id, kode) => {
-    const found = masterBahan.find((b) => b.kodeBahan === kode);
+  const handleSelectBahan = (id, found) => {
     setItems((prev) =>
       prev.map((it) => {
         if (it.id !== id) return it;
-        if (!found) return { ...it, kodeBahan: '', namaBahan: '' };
         return {
           ...it,
           kodeBahan: found.kodeBahan || '',
@@ -77,6 +305,12 @@ export default function SetHppBahanModal({
 
   const handleUpdate = (id, field, val) => {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, [field]: val } : it)));
+  };
+
+  const handleHargaChange = (id, rawInput) => {
+    const digits = String(rawInput || '').replace(/\D/g, '');
+    const numeric = digits ? Number(digits) : 0;
+    handleUpdate(id, 'hargaSatuan', numeric);
   };
 
   const handleDelete = (id) => {
@@ -117,178 +351,222 @@ export default function SetHppBahanModal({
   if (!isOpen || !product) return null;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-2 sm:p-4 bg-slate-950/75 backdrop-blur-xs font-sans">
-      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] text-xs">
-        {/* Header */}
-        <div className="bg-[#0b1329] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30 shrink-0">
-              <Layers className="w-4 h-4" />
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-2 sm:p-5 bg-slate-950/75 backdrop-blur-sm font-sans animate-in fade-in duration-150">
+      <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] text-xs">
+        {/* HEADER */}
+        <div className="bg-gradient-to-r from-[#0b1329] via-[#111f3f] to-[#0b1329] text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30 shrink-0 shadow-xs">
+              <Layers className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h4 className="font-extrabold text-sm text-white truncate">
-                Setting Resep & HPP Bahan
-              </h4>
-              <p className="text-[10.5px] text-slate-300 font-mono truncate">
-                {product.sku} • {product.nama || product.namaProduk || product.nama_produk}
-              </p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="font-black text-base text-white tracking-tight">
+                  Setting Resep & HPP Bahan
+                </h4>
+                <span className="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 font-mono text-[10.5px] font-bold">
+                  Batch {Number(qtyBatch || 1).toLocaleString('id-ID')} Pcs
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-300 mt-0.5 truncate">
+                <Package className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="font-mono font-bold text-cyan-300">{product.sku}</span>
+                <span>•</span>
+                <span className="font-semibold text-white truncate">
+                  {product.nama || product.namaProduk || product.nama_produk}
+                </span>
+                {(product.varian || product.ukuran) && (
+                  <span className="text-slate-400 hidden sm:inline">
+                    ({product.varian || '-'} / {product.ukuran || '-'})
+                  </span>
+                )}
+              </div>
             </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="p-3.5 overflow-y-auto space-y-3 flex-1 bg-slate-50">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-slate-700 text-xs">
-              Kebutuhan Bahan Baku per 1 Pcs Produk
-            </span>
+        {/* BODY */}
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50">
+          {/* Toolbar Daftar Bahan */}
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h5 className="font-extrabold text-sm text-slate-900">
+                Kebutuhan Bahan Baku per 1 Pcs
+              </h5>
+              <p className="text-[11px] text-slate-500">
+                Cari bahan baku, atur pemakaian per pcs dan harga satuan (otomatis hitung HPP)
+              </p>
+            </div>
             <button
               type="button"
               onClick={handleAddRow}
-              className="px-2.5 py-1 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition-all shrink-0"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Tambah Bahan</span>
             </button>
           </div>
 
-          <div className="space-y-2">
+          {/* Tabel Bahan Baku (Rapih & Lega) */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
             {items.length === 0 ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-5 text-center text-slate-400">
-                Belum ada bahan baku. Klik "+ Tambah Bahan" untuk menambahkan.
+              <div className="p-8 text-center text-slate-400 space-y-1">
+                <p className="font-bold text-slate-600 text-xs">Belum ada bahan baku terdaftar</p>
+                <p className="text-[11px]">Klik tombol "+ Tambah Bahan" di atas untuk menambahkan.</p>
               </div>
             ) : (
-              items.map((it, idx) => {
-                const sub = Math.round((Number(it.qty) || 0) * (Number(it.hargaSatuan) || 0));
-                return (
-                  <div
-                    key={it.id}
-                    className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2 shadow-2xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-[10.5px] text-slate-400 w-5">
-                        #{idx + 1}
-                      </span>
-                      <select
-                        value={it.kodeBahan}
-                        onChange={(e) => handleSelectBahan(it.id, e.target.value)}
-                        className="flex-1 h-8 px-2 rounded-lg border border-slate-300 bg-white font-semibold text-xs text-slate-800 focus:border-[#0284c7] focus:outline-none"
-                      >
-                        <option value="">-- Pilih Bahan dari Master --</option>
-                        {masterBahan.map((b) => (
-                          <option key={b.id || b.kodeBahan} value={b.kodeBahan}>
-                            {b.kodeBahan} - {b.namaBahan} (Stok: {b.stok ?? 0} {b.satuan} • Rp {Number(b.harga || 0).toLocaleString('id-ID')})
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(it.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-                        title="Hapus Bahan"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 border-b border-slate-200 text-[10.5px] font-extrabold text-slate-600 uppercase tracking-wider">
+                      <th className="py-2.5 px-2.5 text-center w-10">No</th>
+                      <th className="py-2.5 px-3 min-w-[260px]">Bahan Baku (Cari)</th>
+                      <th className="py-2.5 px-2 text-center w-24">Qty / Pcs</th>
+                      <th className="py-2.5 px-2 text-center w-20">Satuan</th>
+                      <th className="py-2.5 px-2.5 text-right w-40">Harga Satuan</th>
+                      <th className="py-2.5 px-3 text-right w-36">Subtotal / Pcs</th>
+                      <th className="py-2.5 px-2 text-center w-11"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {items.map((it, idx) => {
+                      const sub = Math.round((Number(it.qty) || 0) * (Number(it.hargaSatuan) || 0));
+                      const disabledKodes = items
+                        .filter((other) => other.id !== it.id && other.kodeBahan)
+                        .map((other) => other.kodeBahan);
 
-                    <div className="grid grid-cols-3 gap-2 pl-7">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
-                          Qty / Pcs ({it.satuan || 'Pcs'})
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={it.qty}
-                          onChange={(e) => handleUpdate(it.id, 'qty', e.target.value)}
-                          className="w-full h-7.5 px-2 rounded-lg border border-slate-300 font-mono font-bold text-slate-900 focus:border-[#0284c7] focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
-                          Harga Satuan (Rp)
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={it.hargaSatuan}
-                          onChange={(e) => handleUpdate(it.id, 'hargaSatuan', Number(e.target.value) || 0)}
-                          className="w-full h-7.5 px-2 rounded-lg border border-slate-300 font-mono font-bold text-right text-slate-900 focus:border-[#0284c7] focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
-                          Subtotal / Pcs
-                        </label>
-                        <div className="h-7.5 px-2 rounded-lg bg-emerald-50 border border-emerald-200 font-mono font-black text-emerald-700 flex items-center justify-end">
-                          Rp {sub.toLocaleString('id-ID')}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+                      return (
+                        <tr key={it.id} className="hover:bg-sky-50/30 transition-colors">
+                          <td className="py-2.5 px-2.5 text-center font-mono font-bold text-slate-400">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <SearchableBahanPicker
+                              masterBahan={masterBahan}
+                              valueKode={it.kodeBahan}
+                              valueNama={it.namaBahan}
+                              disabledKodes={disabledKodes}
+                              onSelect={(found) => handleSelectBahan(it.id, found)}
+                            />
+                          </td>
+                          <td className="py-2.5 px-2">
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={it.qty}
+                              onChange={(e) => handleUpdate(it.id, 'qty', e.target.value)}
+                              className="w-full h-9 px-2 text-center rounded-xl border border-slate-300 font-mono font-black text-slate-900 focus:border-[#0284c7] focus:outline-none bg-white"
+                            />
+                          </td>
+                          <td className="py-2.5 px-2 text-center">
+                            <span className="inline-flex items-center justify-center w-full h-9 px-2 rounded-xl bg-slate-100 border border-slate-200 font-mono font-bold text-slate-700 text-[11px]">
+                              {it.satuan || 'Pcs'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2.5">
+                            <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-extrabold text-slate-400 pointer-events-none">
+                                Rp
+                              </span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="0"
+                                value={formatRupiahInput(it.hargaSatuan)}
+                                onChange={(e) => handleHargaChange(it.id, e.target.value)}
+                                className="w-full h-9 pl-8 pr-3 text-right rounded-xl border border-slate-300 font-mono font-black text-slate-900 focus:border-[#0284c7] focus:outline-none bg-white"
+                              />
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="h-9 px-3 rounded-xl bg-emerald-50 border border-emerald-200 font-mono font-black text-emerald-700 flex items-center justify-end whitespace-nowrap">
+                              Rp {sub.toLocaleString('id-ID')}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(it.id)}
+                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer transition-colors"
+                              title="Hapus Bahan"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
 
-          {/* Ringkasan HPP Bahan */}
-          <div className="bg-[#0b1329] text-white rounded-xl p-3 grid grid-cols-2 gap-2">
-            <div className="bg-white/5 rounded-lg p-2">
-              <span className="text-[10px] text-slate-400 block">
-                Total Bahan Batch ({Number(qtyBatch || 1).toLocaleString('id-ID')} Pcs)
-              </span>
-              <span className="font-mono font-bold text-sm text-sky-300">
-                Rp {totalBatch.toLocaleString('id-ID')}
-              </span>
+          {/* Ringkasan Estimasi HPP Bahan */}
+          <div className="bg-gradient-to-r from-[#0b1329] to-[#132245] text-white rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 shadow-sm">
+            <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center justify-between">
+              <div>
+                <span className="text-[10.5px] text-slate-400 font-bold uppercase tracking-wider block">
+                  Total Bahan Batch ({Number(qtyBatch || 1).toLocaleString('id-ID')} Pcs)
+                </span>
+                <span className="font-mono font-black text-lg text-sky-300 mt-0.5 block">
+                  Rp {totalBatch.toLocaleString('id-ID')}
+                </span>
+              </div>
             </div>
-            <div className="bg-emerald-500/20 border border-emerald-500/40 rounded-lg p-2">
-              <span className="text-[10px] text-emerald-300 font-bold uppercase block">
-                ★ HPP BAHAN / PCS
-              </span>
-              <span className="font-mono font-black text-sm text-emerald-400">
-                Rp {hppPerPcs.toLocaleString('id-ID')}
-              </span>
+            <div className="bg-emerald-500/15 border border-emerald-400/40 rounded-xl px-4 py-3 flex items-center justify-between">
+              <div>
+                <span className="text-[10.5px] text-emerald-300 font-black uppercase tracking-wider block">
+                  ★ HPP BAHAN / PCS
+                </span>
+                <span className="font-mono font-black text-xl text-emerald-400 mt-0.5 block">
+                  Rp {hppPerPcs.toLocaleString('id-ID')}
+                </span>
+              </div>
             </div>
           </div>
+        </div>
 
+        {/* FOOTER */}
+        <div className="bg-white border-t border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={saveToMaster}
               onChange={(e) => setSaveToMaster(e.target.checked)}
-              className="rounded cursor-pointer"
+              className="w-4 h-4 rounded cursor-pointer accent-[#0284c7]"
             />
             <Save className="w-3.5 h-3.5 text-[#0284c7]" />
-            <span>Simpan permanen ke Master Produk (otomatis terisi di SPK berikutnya)</span>
+            <span>Simpan permanen ke Master Produk (otomatis di SPK berikutnya)</span>
           </label>
-        </div>
 
-        {/* Footer */}
-        <div className="bg-white border-t border-slate-200 px-4 py-2.5 flex items-center justify-end gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-bold text-xs cursor-pointer"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            disabled={savingMaster}
-            onClick={handleConfirm}
-            className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
-          >
-            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>{savingMaster ? 'Menyimpan...' : 'Terapkan HPP Bahan'}</span>
-          </button>
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs cursor-pointer transition-colors"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={savingMaster}
+              onClick={handleConfirm}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
+            >
+              <Check className="w-4 h-4 stroke-[2.5]" />
+              <span>{savingMaster ? 'Menyimpan...' : 'Terapkan HPP Bahan'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

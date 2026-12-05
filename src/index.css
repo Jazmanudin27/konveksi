@@ -26,26 +26,53 @@ body {
 /* Card & Table Contrast Helpers */
 .pm-card {
   background-color: #ffffff;
-  border: 1.5px solid #94a3b8;
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
-/* Pastikan semua border card dan elemen berlatar putih memiliki kontras tegas terhadap background */
-.border-slate-100,
-.border-slate-200,
-.border-slate-300,
-.border-\[\#cbd5e1\] {
-  border-color: #94a3b8 !important; /* Slate-400: garis batas jelas & tegas */
-}
-
-/* Berikan shadow dan outline tegas pada kartu-kartu putih agar jelas memisah dari background */
+/* Border halus & konsisten untuk kartu putih (tanpa merusak border halus di dalam tabel) */
 .pm-card,
 div[class*="bg-white"][class*="rounded-xl"],
 div[class*="bg-white"][class*="rounded-2xl"],
 div[class*="bg-white"][class*="rounded-lg"] {
-  border-color: #94a3b8;
-  box-shadow: 0 2px 5px -1px rgba(15, 23, 42, 0.08), 0 1px 3px -1px rgba(15, 23, 42, 0.04);
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+}
+
+/* Modern Crisp Bordered Table (Global untuk semua tabel data) */
+table {
+  border-collapse: collapse;
+}
+
+table thead th {
+  border-bottom: 1.5px solid #334155;
+  border-right: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+table thead th:last-child {
+  border-right: none;
+}
+
+table tbody td {
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+}
+
+table tbody td:last-child {
+  border-right: none;
+}
+
+table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+table tbody tr:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+table tbody tr:hover {
+  background-color: #f0f9ff !important;
 }
 
 .pm-header-gradient {

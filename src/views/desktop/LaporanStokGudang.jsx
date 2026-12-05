@@ -1270,17 +1270,17 @@ export default function LaporanStokGudang({
                   className="flex-1 h-9 bg-gradient-to-r from-[#004a73] to-[#0369a1] hover:from-[#003958] hover:to-[#075985] text-white font-extrabold text-xs rounded-lg shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.99]"
                 >
                   <Printer className="w-4 h-4 stroke-[2.5]" />
-                  <span>Cetak / PDF ({activeTabMeta.label})</span>
+                  <span>Cetak</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDownloadExcel}
                   className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-lg shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.99]"
-                  title="Download Laporan Format Excel (.xlsx)"
+                  title="Export Excel (.xlsx)"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Export Excel</span>
+                  <span>Export</span>
                 </button>
               </div>
             </div>

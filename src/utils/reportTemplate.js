@@ -217,7 +217,7 @@ export function buildFormalReportHtml({
 </head>
 <body>
   <div class="toolbar-print">
-    <button class="toolbar-btn" onclick="window.print()">Cetak / PDF</button>
+    <button class="toolbar-btn" onclick="window.print()">Cetak</button>
     <button class="toolbar-btn close" onclick="window.close()">Tutup</button>
   </div>
   <div class="report-header">

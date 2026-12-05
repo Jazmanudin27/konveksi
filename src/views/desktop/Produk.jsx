@@ -171,8 +171,11 @@ export default function Produk({
     return {
       all: products.length,
       tersedia: products.filter((p) => (p.stok || 0) > 0).length,
-      menipis: products.filter((p) => (p.stok || 0) > 0 && (p.stok || 0) <= 100)
-        .length,
+      menipis: products.filter((p) => {
+        const s = Number(p.stok || 0);
+        const min = Number(p.minStok || 0);
+        return s > 0 && s <= (min > 0 ? min : 20);
+      }).length,
       habis: products.filter((p) => (p.stok || 0) === 0 || p.status === "Habis")
         .length,
       po: products.filter(
@@ -186,11 +189,11 @@ export default function Produk({
   const filteredProducts = useMemo(() => {
     return products.filter((item) => {
       if (activeTab === "TERSEDIA" && (item.stok || 0) <= 0) return false;
-      if (
-        activeTab === "MENIPIS" &&
-        ((item.stok || 0) === 0 || (item.stok || 0) > 100)
-      )
-        return false;
+      if (activeTab === "MENIPIS") {
+        const s = Number(item.stok || 0);
+        const min = Number(item.minStok || 0);
+        if (s === 0 || s > (min > 0 ? min : 20)) return false;
+      }
       if (
         activeTab === "HABIS" &&
         (item.stok || 0) > 0 &&
@@ -2050,6 +2053,7 @@ function FormModalProduk({
           ] ||
           0,
     stok: editingProduct?.stok || 0,
+    minStok: editingProduct?.minStok || 0,
   });
 
   if (!isOpen) return null;
@@ -2302,8 +2306,8 @@ function FormModalProduk({
                 </div>
               </div>
 
-              {/* Harga Potong, HPP, Harga Jual & Stok */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1 border-t border-slate-100">
+              {/* Harga Potong, HPP, Harga Jual, Stok & Minimal Stok */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 pt-1 border-t border-slate-100">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
                     Harga Potong / Pcs (@Rp)
@@ -2385,6 +2389,22 @@ function FormModalProduk({
                       setFormData({ ...formData, stok: Number(e.target.value) })
                     }
                     className="w-full h-7 px-2 text-xs font-mono font-bold bg-white border border-slate-300 rounded text-slate-800 focus:outline-none focus:border-[#0284c7]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-amber-800 mb-0.5">
+                    Minimal Stok (Pcs)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.minStok}
+                    onChange={(e) =>
+                      setFormData({ ...formData, minStok: Number(e.target.value) })
+                    }
+                    placeholder="0"
+                    className="w-full h-7 px-2 text-xs font-mono font-bold bg-amber-50/70 border border-amber-300 rounded text-amber-900 focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>

@@ -31,6 +31,7 @@ router.get('/', async (req, res) => {
         warnaHex: r.warna_hex,
         ukuran: r.ukuran,
         stok: Number(r.stok || 0),
+        minStok: Number(r.min_stok || 0),
         status: r.status,
         harga: hargaJual,
         hpp: hppValue,
@@ -71,6 +72,7 @@ router.post('/import', async (req, res) => {
       const warnaHex = raw.warnaHex ? String(raw.warnaHex).trim() : null;
       const ukuran = raw.ukuran ? String(raw.ukuran).trim() : null;
       const stok = Number(raw.stok || 0);
+      const minStok = Number(raw.minStok || 0);
       const status = String(raw.status || 'Aktif').trim() || 'Aktif';
       const harga = Number(raw.harga || 0);
       const hargaPotong = Number(raw.hargaPotong || 0);
@@ -80,16 +82,16 @@ router.post('/import', async (req, res) => {
       if (existing) {
         await db.run(
           `UPDATE products
-           SET sku_induk = ?, sku_bahan = ?, nama_produk = ?, kategori = ?, varian = ?, warna_hex = COALESCE(?, warna_hex), ukuran = ?, stok = ?, status = ?, harga = ?, hpp = ?, harga_potong = ?
+           SET sku_induk = ?, sku_bahan = ?, nama_produk = ?, kategori = ?, varian = ?, warna_hex = COALESCE(?, warna_hex), ukuran = ?, stok = ?, min_stok = ?, status = ?, harga = ?, hpp = ?, harga_potong = ?
            WHERE id = ?`,
-          [skuInduk, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, status, harga, hpp, hargaPotong, existing.id]
+          [skuInduk, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong, existing.id]
         );
         updated++;
       } else {
         await db.run(
-          `INSERT INTO products (sku_induk, sku, sku_bahan, nama_produk, kategori, varian, warna_hex, ukuran, stok, status, harga, hpp, harga_potong)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, status, harga, hpp, hargaPotong]
+          `INSERT INTO products (sku_induk, sku, sku_bahan, nama_produk, kategori, varian, warna_hex, ukuran, stok, min_stok, status, harga, hpp, harga_potong)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong]
         );
         inserted++;
       }
@@ -104,7 +106,7 @@ router.post('/import', async (req, res) => {
 
 // POST create product
 router.post('/', async (req, res) => {
-  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, status, harga, hpp, hargaPotong } = req.body;
+  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong } = req.body;
   const hppValue = hpp !== undefined && hpp !== null && Number(hpp) > 0
     ? Number(hpp)
     : Math.round(Number(harga || 0) * 0.70);
@@ -112,10 +114,10 @@ router.post('/', async (req, res) => {
 
   try {
     const info = await db.run(`
-      INSERT INTO products (sku_induk, sku, sku_bahan, nama_produk, kategori, varian, warna_hex, ukuran, stok, status, harga, hpp, harga_potong)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0)]);
-    res.status(201).json({ id: Number(info.insertId), ...req.body, skuInduk: skuIndukVal, hpp: hppValue, hargaPotong: Number(hargaPotong || 0) });
+      INSERT INTO products (sku_induk, sku, sku_bahan, nama_produk, kategori, varian, warna_hex, ukuran, stok, min_stok, status, harga, hpp, harga_potong)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), Number(minStok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0)]);
+    res.status(201).json({ id: Number(info.insertId), ...req.body, skuInduk: skuIndukVal, minStok: Number(minStok || 0), hpp: hppValue, hargaPotong: Number(hargaPotong || 0) });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -124,7 +126,7 @@ router.post('/', async (req, res) => {
 // PUT update product
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
-  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, status, harga, hpp, hargaPotong } = req.body;
+  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong } = req.body;
   const hppValue = hpp !== undefined && hpp !== null && Number(hpp) > 0
     ? Number(hpp)
     : Math.round(Number(harga || 0) * 0.70);
@@ -133,10 +135,10 @@ router.put('/:id', async (req, res) => {
   try {
     await db.run(`
       UPDATE products
-      SET sku_induk = ?, sku = ?, sku_bahan = ?, nama_produk = ?, kategori = ?, varian = ?, warna_hex = ?, ukuran = ?, stok = ?, status = ?, harga = ?, hpp = ?, harga_potong = ?
+      SET sku_induk = ?, sku = ?, sku_bahan = ?, nama_produk = ?, kategori = ?, varian = ?, warna_hex = ?, ukuran = ?, stok = ?, min_stok = ?, status = ?, harga = ?, hpp = ?, harga_potong = ?
       WHERE id = ?
-    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0), id]);
-    res.json({ success: true, id: Number(id), skuInduk: skuIndukVal, hpp: hppValue, hargaPotong: Number(hargaPotong || 0) });
+    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), Number(minStok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0), id]);
+    res.json({ success: true, id: Number(id), skuInduk: skuIndukVal, minStok: Number(minStok || 0), hpp: hppValue, hargaPotong: Number(hargaPotong || 0) });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

@@ -15,6 +15,7 @@ router.get('/', async (req, res) => {
       supplier: r.supplier || '-',
       harga: Number(r.harga || 0),
       stok: Number(r.stok || 0),
+      minStok: Number(r.min_stok || 0),
       status: r.status,
       keterangan: r.keterangan
     })));
@@ -25,13 +26,13 @@ router.get('/', async (req, res) => {
 
 // POST create bahan
 router.post('/', async (req, res) => {
-  const { kodeBahan, namaBahan, satuan, supplier, harga, stok, status, keterangan } = req.body;
+  const { kodeBahan, namaBahan, satuan, supplier, harga, stok, minStok, status, keterangan } = req.body;
   try {
     const info = await db.run(
-      'INSERT INTO bahan (kode_bahan, nama_bahan, satuan, supplier, harga, stok, status, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [kodeBahan, namaBahan, satuan, supplier || null, Number(harga || 0), Number(stok || 0), status || 'Tersedia', keterangan || null]
+      'INSERT INTO bahan (kode_bahan, nama_bahan, satuan, supplier, harga, stok, min_stok, status, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [kodeBahan, namaBahan, satuan, supplier || null, Number(harga || 0), Number(stok || 0), Number(minStok || 0), status || 'Tersedia', keterangan || null]
     );
-    res.status(201).json({ id: Number(info.insertId), ...req.body });
+    res.status(201).json({ id: Number(info.insertId), ...req.body, minStok: Number(minStok || 0) });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -40,13 +41,13 @@ router.post('/', async (req, res) => {
 // PUT update bahan
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
-  const { kodeBahan, namaBahan, satuan, supplier, harga, stok, status, keterangan } = req.body;
+  const { kodeBahan, namaBahan, satuan, supplier, harga, stok, minStok, status, keterangan } = req.body;
   try {
     await db.run(
-      'UPDATE bahan SET kode_bahan = ?, nama_bahan = ?, satuan = ?, supplier = ?, harga = ?, stok = ?, status = ?, keterangan = ? WHERE id = ?',
-      [kodeBahan, namaBahan, satuan, supplier || null, Number(harga || 0), Number(stok || 0), status || 'Tersedia', keterangan || null, id]
+      'UPDATE bahan SET kode_bahan = ?, nama_bahan = ?, satuan = ?, supplier = ?, harga = ?, stok = ?, min_stok = ?, status = ?, keterangan = ? WHERE id = ?',
+      [kodeBahan, namaBahan, satuan, supplier || null, Number(harga || 0), Number(stok || 0), Number(minStok || 0), status || 'Tersedia', keterangan || null, id]
     );
-    res.json({ success: true, id: Number(id) });
+    res.json({ success: true, id: Number(id), minStok: Number(minStok || 0) });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

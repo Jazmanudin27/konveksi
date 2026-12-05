@@ -90,11 +90,13 @@ export default function Bahan({ bahan = [], setBahan }) {
   const handleSaveForm = (formData) => {
     if (modalMode === 'create') {
       const initialStock = Number(formData.stok || 0);
+      const minStokVal = Number(formData.minStok || 0);
       const newItem = {
         ...formData,
         id: Date.now(),
         stok: initialStock,
-        status: initialStock === 0 ? 'Habis' : initialStock < 20 ? 'Menipis' : 'Tersedia',
+        minStok: minStokVal,
+        status: initialStock === 0 ? 'Habis' : (minStokVal > 0 && initialStock <= minStokVal) ? 'Menipis' : 'Tersedia',
       };
       setBahan((prev) => [...prev, newItem]);
       api.createBahan(newItem).catch((e) => console.warn('Gagal simpan bahan ke API:', e));
@@ -103,7 +105,12 @@ export default function Bahan({ bahan = [], setBahan }) {
       setBahan((prev) =>
         prev.map((b) =>
           b.id === editingBahan.id
-            ? { ...b, ...formData, stok: formData.stok !== undefined ? formData.stok : (b.stok ?? 0) }
+            ? {
+                ...b,
+                ...formData,
+                stok: formData.stok !== undefined ? formData.stok : (b.stok ?? 0),
+                minStok: formData.minStok !== undefined ? formData.minStok : (b.minStok ?? 0),
+              }
             : b
         )
       );
@@ -342,11 +349,30 @@ export default function Bahan({ bahan = [], setBahan }) {
                             Rp {Number(item.harga || 0).toLocaleString('id-ID')}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-xs">
+                        <div className="flex items-center gap-1.5 text-xs flex-wrap">
                           <span className="text-[10px] uppercase font-bold text-slate-500">Stok:</span>
-                          <span className="font-mono font-bold text-emerald-800">
+                          <span
+                            className={`font-mono font-bold ${
+                              Number(item.stok || 0) <= 0
+                                ? 'text-rose-600'
+                                : Number(item.minStok || 0) > 0 && Number(item.stok || 0) <= Number(item.minStok || 0)
+                                  ? 'text-amber-700'
+                                  : 'text-emerald-800'
+                            }`}
+                          >
                             {Number(item.stok || 0).toLocaleString('id-ID')} {item.satuan}
                           </span>
+                          {Number(item.minStok || 0) > 0 && (
+                            <span
+                              className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border ${
+                                Number(item.stok || 0) <= Number(item.minStok || 0)
+                                  ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              Min: {Number(item.minStok).toLocaleString('id-ID')}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -407,6 +433,7 @@ function FormModalBahan({ isOpen, editingBahan, onClose, onSave }) {
   const [supplier, setSupplier] = useState(editingBahan?.supplier || '');
   const [harga, setHarga] = useState(editingBahan?.harga ?? 0);
   const [stok, setStok] = useState(editingBahan?.stok ?? 0);
+  const [minStok, setMinStok] = useState(editingBahan?.minStok ?? 0);
   const [keterangan, setKeterangan] = useState(editingBahan?.keterangan || '');
   const [errors, setErrors] = useState({});
 
@@ -431,6 +458,7 @@ function FormModalBahan({ isOpen, editingBahan, onClose, onSave }) {
       supplier: supplier.trim(),
       harga: Number(harga),
       stok: Number(stok),
+      minStok: Number(minStok || 0),
       keterangan: keterangan.trim(),
     });
   };
@@ -528,10 +556,10 @@ function FormModalBahan({ isOpen, editingBahan, onClose, onSave }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Harga Terakhir / Satuan (Rp) <span className="text-rose-500">*</span>
+                Harga / Satuan (Rp) <span className="text-rose-500">*</span>
               </label>
               <input
                 type="number"
@@ -554,6 +582,20 @@ function FormModalBahan({ isOpen, editingBahan, onClose, onSave }) {
                 onChange={(e) => setStok(e.target.value)}
                 placeholder="0"
                 className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:bg-white focus:border-[#0284c7]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-amber-800 mb-1">
+                Minimal Stok
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={minStok}
+                onChange={(e) => setMinStok(e.target.value)}
+                placeholder="0"
+                className="w-full px-3 py-1.5 text-xs bg-amber-50/70 border border-amber-300 rounded-lg focus:outline-none focus:bg-white focus:border-amber-500 font-bold text-amber-900"
               />
             </div>
           </div>

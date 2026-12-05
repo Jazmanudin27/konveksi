@@ -26,6 +26,7 @@ const TEMPLATE_HEADERS = [
   'Harga Jual',
   'HPP',
   'Stok',
+  'Min Stok',
   'Status',
 ];
 
@@ -42,6 +43,7 @@ const TEMPLATE_EXAMPLES = [
     185000,
     98000,
     10,
+    5,
     'Aktif',
   ],
   [
@@ -56,6 +58,7 @@ const TEMPLATE_EXAMPLES = [
     145000,
     75000,
     0,
+    5,
     'Aktif',
   ],
 ];
@@ -99,6 +102,7 @@ function mapRowToProduct(rawRow, headers) {
   const harga = parseNumber(getVal(['hargajual', 'harga', 'price']));
   const hpp = parseNumber(getVal(['hpp', 'hargapokok', 'modal']));
   const stok = parseNumber(getVal(['stok', 'stock', 'qty', 'jumlah']));
+  const minStok = parseNumber(getVal(['minstok', 'minimalstok', 'minstock', 'minimumstok', 'batasstok']));
   const statusRaw = String(getVal(['status']) || 'Aktif').trim();
   const status = ['Aktif', 'Produksi', 'Sample', 'Habis'].includes(statusRaw)
     ? statusRaw
@@ -116,6 +120,7 @@ function mapRowToProduct(rawRow, headers) {
     harga,
     hpp,
     stok,
+    minStok,
     status,
   };
 }
@@ -171,6 +176,7 @@ export default function ImportProdukModal({
       { wch: 15 },
       { wch: 14 },
       { wch: 14 },
+      { wch: 10 },
       { wch: 10 },
       { wch: 12 },
     ];
@@ -290,7 +296,7 @@ export default function ImportProdukModal({
               <div>
                 <div className="font-extrabold text-sky-950 text-xs">1. Download Template Excel</div>
                 <p className="text-[11px] text-sky-800 mt-0.5">
-                  Format kolom: SKU, SKU Induk, Nama Produk, Kategori, Varian, Ukuran, Bahan, Ongkos Potong, Harga, HPP, Stok, Status
+                  Format kolom: SKU, SKU Induk, Nama Produk, Kategori, Varian, Ukuran, Bahan, Ongkos Potong, Harga, HPP, Stok, Min Stok, Status
                 </p>
               </div>
               <button
@@ -375,6 +381,7 @@ export default function ImportProdukModal({
                         <th className="py-2 px-2 text-right">Harga</th>
                         <th className="py-2 px-2 text-right">HPP</th>
                         <th className="py-2 px-2 text-center">Stok</th>
+                        <th className="py-2 px-2 text-center">Min</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -418,6 +425,9 @@ export default function ImportProdukModal({
                             </td>
                             <td className="py-1.5 px-2 text-center font-mono font-bold">
                               {row.stok}
+                            </td>
+                            <td className="py-1.5 px-2 text-center font-mono text-amber-700 font-bold">
+                              {row.minStok || 0}
                             </td>
                           </tr>
                         );

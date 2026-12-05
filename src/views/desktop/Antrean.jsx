@@ -70,6 +70,7 @@ import CetakSpkModal from "./antrean/CetakSpkModal";
 import ScannerModal from "../../components/common/ScannerModal";
 import ShareTrackingModal from "../../components/common/ShareTrackingModal";
 import FormPermintaanMultiModal from "./permintaan/FormPermintaanMultiModal";
+import { openPrintLabelsBatchTab } from "../../utils/qrLabel";
 
 // Sub-komponen Searchable Select Master Bahan Baku Desktop
 function SearchableBahanSelectDesktop({
@@ -2482,7 +2483,7 @@ export default function Antrean({
 
       {/* BULK ACTION BAR: KETIKA ADA ANTREAN YANG DICENTANG */}
       {selectedIds.length > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-2 flex items-center justify-between text-xs text-blue-900 shadow-2xs animate-fade-in">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-2 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900 shadow-2xs animate-fade-in">
           <div className="flex items-center gap-2 font-semibold">
             <CheckSquare className="w-4 h-4 text-[#0284c7]" />
             <span>
@@ -2498,13 +2499,27 @@ export default function Antrean({
               )
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setSelectedIds([])}
               className="px-2.5 py-1 text-slate-600 hover:bg-white rounded border border-slate-300 font-semibold cursor-pointer text-[11px]"
             >
               Batal Pilihan
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const items = antreanList.filter((a) =>
+                  selectedIds.includes(a.id),
+                );
+                openPrintLabelsBatchTab(items);
+              }}
+              className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded flex items-center gap-1.5 shadow-xs cursor-pointer text-[11px]"
+              title="Cetak semua label QR untuk SPK yang dicentang"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Cetak QR ({selectedIds.length})</span>
             </button>
             {!isGudang && (
               <>

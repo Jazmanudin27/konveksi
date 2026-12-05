@@ -63,3 +63,25 @@ export function openPrintLabelsTab(antrean) {
   const url = `${window.location.origin}${window.location.pathname}#print-labels/${targetId}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 }
+
+/**
+ * Buka halaman Cetak Label QR massal (banyak SPK sekaligus) di tab baru
+ */
+export function openPrintLabelsBatchTab(items = []) {
+  if (!Array.isArray(items) || items.length === 0 || typeof window === 'undefined') return;
+  const seen = new Set();
+  const ids = [];
+  for (const item of items) {
+    const raw =
+      typeof item === 'object' && item !== null
+        ? item.id || encodeURIComponent(item.noAntrian || '')
+        : encodeURIComponent(String(item || ''));
+    const val = String(raw || '').trim();
+    if (!val || seen.has(val)) continue;
+    seen.add(val);
+    ids.push(val);
+  }
+  if (ids.length === 0) return;
+  const url = `${window.location.origin}${window.location.pathname}#print-labels/${ids.join(',')}`;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}

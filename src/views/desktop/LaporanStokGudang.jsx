@@ -17,204 +17,25 @@ import {
   Check,
   Layers,
 } from 'lucide-react';
+import {
+  fmtReportNum as fmtNum,
+  fmtReportDate as fmtDateDDMMYYYY,
+  fmtReportPeriode,
+  openFormalReportWindow,
+} from '../../utils/reportTemplate';
 
 const REPORT_TABS = [
-  { id: 'persediaan', label: 'Stok Gudang Jadi', icon: Boxes, title: 'REKAP STOK GUDANG JADI' },
-  { id: 'rekap-persediaan', label: 'Rekap Persediaan', icon: FileSpreadsheet, title: 'REKAP PERSEDIAAN BARANG JADI' },
-  { id: 'bahan-baku', label: 'Rekap Bahan Baku', icon: Layers, title: 'REKAP BAHAN BAKU' },
-  { id: 'hasil-produksi', label: 'Hasil Produksi', icon: Package, title: 'REKAP HASIL PRODUKSI' },
-  { id: 'rekap-pengeluaran', label: 'Rekap Pengeluaran', icon: TrendingUp, title: 'REKAP PENGELUARAN BARANG' },
-  { id: 'realisasi-kiriman', label: 'Realisasi Kiriman', icon: ClipboardList, title: 'REKAP REALISASI KIRIMAN' },
+  { id: 'persediaan', label: 'Stok Gudang Jadi', desc: 'Kartu mutasi harian per tanggal', icon: Boxes, title: 'REKAP STOK GUDANG JADI' },
+  { id: 'rekap-persediaan', label: 'Rekap Persediaan', desc: 'Ringkasan saldo semua SKU', icon: FileSpreadsheet, title: 'REKAP PERSEDIAAN BARANG JADI' },
+  { id: 'bahan-baku', label: 'Rekap Bahan Baku', desc: 'Kartu stok masuk & pemakaian kain', icon: Layers, title: 'REKAP BAHAN BAKU' },
+  { id: 'hasil-produksi', label: 'Hasil Produksi', desc: 'Rekap batch SPK, Pass QC & HPP', icon: Package, title: 'REKAP HASIL PRODUKSI' },
+  { id: 'rekap-pengeluaran', label: 'Rekap Pengeluaran', desc: 'Riwayat barang keluar gudang', icon: TrendingUp, title: 'REKAP PENGELUARAN BARANG' },
+  { id: 'realisasi-kiriman', label: 'Realisasi Kiriman', desc: 'Realisasi pengiriman & no resi', icon: ClipboardList, title: 'REKAP REALISASI KIRIMAN' },
 ];
-
-// Format angka ala laporan akuntansi Indonesia: 5.170,00 (kosong jika 0)
-function fmtNum(val, showZero = false) {
-  const n = Number(val || 0);
-  if (!showZero && Math.abs(n) < 0.0001) return '';
-  return n.toLocaleString('id-ID', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-// Format tanggal DD-MM-YYYY
-function fmtDateDDMMYYYY(dStr) {
-  if (!dStr) return '';
-  const s = String(dStr).slice(0, 10);
-  const parts = s.split('-');
-  if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
-  return s;
-}
-
-// Format tanggal PERIODE: "01 November 2026"
-function fmtDateLongIndo(dStr) {
-  if (!dStr) return '';
-  const months = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-  ];
-  const parts = String(dStr).slice(0, 10).split('-');
-  if (parts.length === 3) {
-    const day = parts[2].padStart(2, '0');
-    const month = months[Math.max(0, Number(parts[1]) - 1)] || parts[1];
-    return `${day} ${month} ${parts[0]}`;
-  }
-  return dStr;
-}
 
 function getDateOnly(val) {
   if (!val) return '';
   return String(val).slice(0, 10);
-}
-
-// CSS Formal Laporan persis format portal (#004a73 header, 1px solid #1e293b grid, compact white rows)
-function buildFormalReportDocument({ docTitle, periodeText, subtitleText, tableHtml }) {
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <title>${docTitle}</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-      margin: 0;
-      padding: 14px 18px;
-      color: #111827;
-      background: #ffffff;
-      font-size: 11px;
-    }
-    .report-header {
-      margin-bottom: 10px;
-    }
-    .report-title {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      margin: 0 0 2px 0;
-      color: #000000;
-      line-height: 1.3;
-    }
-    .report-periode {
-      font-size: 12px;
-      font-weight: 700;
-      margin: 0 0 2px 0;
-      color: #000000;
-      line-height: 1.3;
-    }
-    .report-sub {
-      font-size: 11px;
-      font-weight: 600;
-      margin: 0;
-      color: #334155;
-    }
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      border: 1px solid #1e293b;
-      font-size: 11px;
-      background: #ffffff;
-    }
-    th, td {
-      border: 1px solid #1e293b;
-      padding: 4px 7px;
-      white-space: nowrap;
-    }
-    thead th {
-      background-color: #004a73;
-      color: #ffffff;
-      font-weight: 700;
-      text-align: center;
-      text-transform: uppercase;
-      font-size: 10.5px;
-      letter-spacing: 0.2px;
-      padding: 5px 7px;
-    }
-    tbody td {
-      background-color: #ffffff;
-      color: #111827;
-      font-size: 11px;
-    }
-    tbody tr:hover td {
-      background-color: #f8fafc;
-    }
-    td.num {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    td.ctr {
-      text-align: center;
-    }
-    td.txt {
-      text-align: left;
-      white-space: normal;
-    }
-    tfoot td {
-      background-color: #e2e8f0;
-      font-weight: 700;
-      color: #0f172a;
-      border-top: 1.5px solid #0f172a;
-    }
-    .toolbar-print {
-      position: fixed;
-      top: 10px;
-      right: 14px;
-      display: flex;
-      gap: 6px;
-      z-index: 9999;
-    }
-    .toolbar-btn {
-      border: none;
-      border-radius: 5px;
-      padding: 6px 12px;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      color: #ffffff;
-      background: #004a73;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.18);
-    }
-    .toolbar-btn:hover { background: #003958; }
-    .toolbar-btn.close { background: #64748b; }
-    .toolbar-btn.close:hover { background: #475569; }
-    @media print {
-      @page { size: A4 landscape; margin: 8mm; }
-      .toolbar-print { display: none !important; }
-      body { padding: 0 !important; }
-      table { font-size: 9.5px !important; }
-      thead th {
-        background-color: #004a73 !important;
-        color: #ffffff !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      tfoot td {
-        background-color: #e2e8f0 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar-print">
-    <button class="toolbar-btn" onclick="window.print()">Cetak / PDF</button>
-    <button class="toolbar-btn close" onclick="window.close()">Tutup</button>
-  </div>
-  <div class="report-header">
-    <div class="report-title">${docTitle}</div>
-    <div class="report-periode">${periodeText}</div>
-    ${subtitleText ? `<div class="report-sub">${subtitleText}</div>` : ''}
-  </div>
-  <div class="table-wrap">
-    ${tableHtml}
-  </div>
-</body>
-</html>`;
 }
 
 export default function LaporanStokGudang({
@@ -302,7 +123,7 @@ export default function LaporanStokGudang({
   // BUILDER REPORT DATA & HTML (FORMAT SERAGAM #004a73 MULTI-LEVEL TABLE)
   // =========================================================================
   const generateReportPayload = () => {
-    const periodeText = `PERIODE ${fmtDateLongIndo(tglDari)} s/d ${fmtDateLongIndo(tglSampai)}`;
+    const periodeText = fmtReportPeriode(tglDari, tglSampai);
 
     // -----------------------------------------------------------------------
     // 1. STOK GUDANG JADI (KARTU MUTASI HARIAN — PERSIS FORMAT REKAP BAHAN BAKAR)
@@ -451,29 +272,27 @@ export default function LaporanStokGudang({
           ? `KATEGORI: ${selectedKategori.toUpperCase()}`
           : 'SEMUA PRODUK GUDANG JADI';
 
+      const fmtQtyOnly = (val, showZero = false) => {
+        const n = Number(val || 0);
+        if (!showZero && Math.abs(n) < 0.0001) return '';
+        return n.toLocaleString('id-ID');
+      };
+
       const tableHtml = `
         <table>
           <thead>
             <tr>
-              <th rowspan="3">TANGGAL</th>
-              <th colspan="3" rowspan="2">SALDO AWAL</th>
-              <th colspan="6">MASUK</th>
-              <th colspan="6">KELUAR</th>
-              <th colspan="3" rowspan="2">SALDO AKHIR</th>
+              <th rowspan="2">TANGGAL</th>
+              <th rowspan="2">SALDO AWAL (QTY)</th>
+              <th colspan="2">MASUK (QTY)</th>
+              <th colspan="2">KELUAR (QTY)</th>
+              <th rowspan="2">SALDO AKHIR (QTY)</th>
             </tr>
             <tr>
-              <th colspan="3">HASIL PRODUKSI</th>
-              <th colspan="3">PENERIMAAN LAINNYA</th>
-              <th colspan="3">PENJUALAN / KIRIM</th>
-              <th colspan="3">PENGELUARAN LAINNYA</th>
-            </tr>
-            <tr>
-              <th>QTY</th><th>HARGA</th><th>JUMLAH</th>
-              <th>QTY</th><th>HARGA</th><th>JUMLAH</th>
-              <th>QTY</th><th>HARGA</th><th>JUMLAH</th>
-              <th>QTY</th><th>HARGA</th><th>JUMLAH</th>
-              <th>QTY</th><th>HARGA</th><th>JUMLAH</th>
-              <th>QTY</th><th>HARGA</th><th>JUMLAH</th>
+              <th>HASIL PRODUKSI</th>
+              <th>PENERIMAAN LAINNYA</th>
+              <th>PENJUALAN / KIRIM</th>
+              <th>PENGELUARAN LAINNYA</th>
             </tr>
           </thead>
           <tbody>
@@ -481,24 +300,12 @@ export default function LaporanStokGudang({
               .map(
                 (r) => `<tr>
                   <td class="ctr">${r.tanggal}</td>
-                  <td class="num">${fmtNum(r.awalQty, true)}</td>
-                  <td class="num">${fmtNum(r.awalHarga, true)}</td>
-                  <td class="num">${fmtNum(r.awalJml, true)}</td>
-                  <td class="num">${fmtNum(r.m1Qty)}</td>
-                  <td class="num">${fmtNum(r.m1Harga)}</td>
-                  <td class="num">${fmtNum(r.m1Jml)}</td>
-                  <td class="num">${fmtNum(r.m2Qty)}</td>
-                  <td class="num">${fmtNum(r.m2Harga)}</td>
-                  <td class="num">${fmtNum(r.m2Jml)}</td>
-                  <td class="num">${fmtNum(r.k1Qty)}</td>
-                  <td class="num">${fmtNum(r.k1Harga)}</td>
-                  <td class="num">${fmtNum(r.k1Jml)}</td>
-                  <td class="num">${fmtNum(r.k2Qty)}</td>
-                  <td class="num">${fmtNum(r.k2Harga)}</td>
-                  <td class="num">${fmtNum(r.k2Jml)}</td>
-                  <td class="num">${fmtNum(r.akhirQty, true)}</td>
-                  <td class="num">${fmtNum(r.akhirHarga, true)}</td>
-                  <td class="num">${fmtNum(r.akhirJml, true)}</td>
+                  <td class="num">${fmtQtyOnly(r.awalQty, true)}</td>
+                  <td class="num">${fmtQtyOnly(r.m1Qty)}</td>
+                  <td class="num">${fmtQtyOnly(r.m2Qty)}</td>
+                  <td class="num">${fmtQtyOnly(r.k1Qty)}</td>
+                  <td class="num">${fmtQtyOnly(r.k2Qty)}</td>
+                  <td class="num">${fmtQtyOnly(r.akhirQty, true)}</td>
                 </tr>`,
               )
               .join('')}
@@ -506,14 +313,12 @@ export default function LaporanStokGudang({
           <tfoot>
             <tr>
               <td class="ctr">TOTAL</td>
-              <td class="num"></td><td class="num"></td><td class="num"></td>
-              <td class="num">${fmtNum(tot.m1Qty)}</td><td class="num"></td><td class="num">${fmtNum(tot.m1Jml)}</td>
-              <td class="num">${fmtNum(tot.m2Qty)}</td><td class="num"></td><td class="num">${fmtNum(tot.m2Jml)}</td>
-              <td class="num">${fmtNum(tot.k1Qty)}</td><td class="num"></td><td class="num">${fmtNum(tot.k1Jml)}</td>
-              <td class="num">${fmtNum(tot.k2Qty)}</td><td class="num"></td><td class="num">${fmtNum(tot.k2Jml)}</td>
-              <td class="num">${fmtNum(rows[rows.length - 1]?.akhirQty, true)}</td>
               <td class="num"></td>
-              <td class="num">${fmtNum(rows[rows.length - 1]?.akhirJml, true)}</td>
+              <td class="num">${fmtQtyOnly(tot.m1Qty)}</td>
+              <td class="num">${fmtQtyOnly(tot.m2Qty)}</td>
+              <td class="num">${fmtQtyOnly(tot.k1Qty)}</td>
+              <td class="num">${fmtQtyOnly(tot.k2Qty)}</td>
+              <td class="num">${fmtQtyOnly(rows[rows.length - 1]?.akhirQty, true)}</td>
             </tr>
           </tfoot>
         </table>
@@ -526,21 +331,21 @@ export default function LaporanStokGudang({
         [],
         [
           'TANGGAL',
-          'SALDO AWAL QTY', 'SALDO AWAL HARGA', 'SALDO AWAL JUMLAH',
-          'MASUK PRODUKSI QTY', 'MASUK PRODUKSI HARGA', 'MASUK PRODUKSI JUMLAH',
-          'MASUK LAINNYA QTY', 'MASUK LAINNYA HARGA', 'MASUK LAINNYA JUMLAH',
-          'KELUAR KIRIM QTY', 'KELUAR KIRIM HARGA', 'KELUAR KIRIM JUMLAH',
-          'KELUAR LAINNYA QTY', 'KELUAR LAINNYA HARGA', 'KELUAR LAINNYA JUMLAH',
-          'SALDO AKHIR QTY', 'SALDO AKHIR HARGA', 'SALDO AKHIR JUMLAH',
+          'SALDO AWAL (QTY)',
+          'MASUK HASIL PRODUKSI (QTY)',
+          'MASUK PENERIMAAN LAINNYA (QTY)',
+          'KELUAR PENJUALAN / KIRIM (QTY)',
+          'KELUAR PENGELUARAN LAINNYA (QTY)',
+          'SALDO AKHIR (QTY)',
         ],
         ...rows.map((r) => [
           r.tanggal,
-          r.awalQty, r.awalHarga, r.awalJml,
-          r.m1Qty, r.m1Harga, r.m1Jml,
-          r.m2Qty, r.m2Harga, r.m2Jml,
-          r.k1Qty, r.k1Harga, r.k1Jml,
-          r.k2Qty, r.k2Harga, r.k2Jml,
-          r.akhirQty, r.akhirHarga, r.akhirJml,
+          r.awalQty,
+          r.m1Qty,
+          r.m2Qty,
+          r.k1Qty,
+          r.k2Qty,
+          r.akhirQty,
         ]),
       ];
 
@@ -1089,52 +894,106 @@ export default function LaporanStokGudang({
     return { docTitle: activeTabMeta.title, periodeText, subtitleText, tableHtml, excelAoa };
   };
 
-  const handleCetakTargetBlank = () => {
-    const payload = generateReportPayload();
-    const html = buildFormalReportDocument(payload);
-    const printWin = window.open('', '_blank');
-    if (printWin) {
-      printWin.document.open();
-      printWin.document.write(html);
-      printWin.document.close();
+  const previewPayload = useMemo(
+    () => generateReportPayload(),
+    [
+      activeTabLaporan,
+      selectedKategori,
+      selectedSku,
+      selectedBahanKode,
+      tglDari,
+      tglSampai,
+      products,
+      mutasiGudangJadiList,
+      antreanList,
+      bahan,
+      mutasiList,
+    ],
+  );
+
+  const applyDatePreset = (preset) => {
+    const now = new Date();
+    const toIso = (d) => d.toISOString().slice(0, 10);
+    if (preset === 'today') {
+      setTglDari(toIso(now));
+      setTglSampai(toIso(now));
+    } else if (preset === '7d') {
+      const start = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
+      setTglDari(toIso(start));
+      setTglSampai(toIso(now));
+    } else if (preset === 'thisMonth') {
+      setTglDari(toIso(new Date(now.getFullYear(), now.getMonth(), 1)));
+      setTglSampai(toIso(now));
+    } else if (preset === 'lastMonth') {
+      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const last = new Date(now.getFullYear(), now.getMonth(), 0);
+      setTglDari(toIso(first));
+      setTglSampai(toIso(last));
+    } else if (preset === 'thisYear') {
+      setTglDari(toIso(new Date(now.getFullYear(), 0, 1)));
+      setTglSampai(toIso(now));
     }
   };
 
+  const handleCetakTargetBlank = () => {
+    openFormalReportWindow(previewPayload);
+  };
+
   const handleDownloadExcel = () => {
-    const payload = generateReportPayload();
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet(payload.excelAoa);
+    const ws = XLSX.utils.aoa_to_sheet(previewPayload.excelAoa);
     XLSX.utils.book_append_sheet(wb, ws, activeTabMeta.label.slice(0, 30));
     const safeName = activeTabMeta.title.replace(/\s+/g, '_');
     XLSX.writeFile(wb, `${safeName}_${tglDari}_sd_${tglSampai}.xlsx`);
   };
 
   return (
-    <div className="space-y-4 font-sans pb-10">
-      {/* 1. TOP HEADER & BREADCRUMB */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-3">
-        <div>
-          <h1 className="text-xl font-black text-slate-800 tracking-tight">
-            {activeTabMeta.label}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Laporan formal terstandar siap cetak &amp; export Excel (.xlsx).
-          </p>
+    <div className="space-y-3 font-sans pb-8">
+      {/* 1. TOP GRADIENT BANNER HEADER */}
+      <div className="bg-gradient-to-r from-[#004a73] via-[#0369a1] to-[#0284c7] text-white rounded-xl py-2.5 px-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shrink-0">
+            <FileSpreadsheet className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm sm:text-base font-black tracking-tight text-white">
+                Pusat Laporan &amp; Rekapitulasi
+              </h1>
+              <span className="px-2 py-0.5 rounded bg-white/20 text-[10px] font-extrabold uppercase tracking-wider">
+                {activeTabMeta.label}
+              </span>
+            </div>
+            <p className="text-xs text-sky-100 mt-0.5">
+              Preview langsung format akuntansi, cetak A4 Landscape, dan export Excel (.xlsx)
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-          <Warehouse className="w-3.5 h-3.5 text-slate-400" />
-          <span>Laporan</span>
-          <ChevronRight className="w-3 h-3 text-slate-300" />
-          <span className="text-slate-700 font-bold">{activeTabMeta.label}</span>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <div className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-[11px] font-bold">
+            <span className="text-sky-200 mr-1">SKU:</span>
+            <span className="font-mono">{products.length}</span>
+          </div>
+          <div className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-[11px] font-bold">
+            <span className="text-sky-200 mr-1">Bahan:</span>
+            <span className="font-mono">{bahan.length}</span>
+          </div>
+          <div className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-[11px] font-bold">
+            <span className="text-sky-200 mr-1">SPK:</span>
+            <span className="font-mono">{antreanList.length}</span>
+          </div>
         </div>
       </div>
 
-      {/* 2. LAYOUT FILTER (TAB KIRI + CARD FILTER KANAN) */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-        {/* Kolom Kiri: Tab Menu Laporan */}
-        <div className="md:col-span-3 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="divide-y divide-slate-100 text-xs font-semibold">
+      {/* 2. LAYOUT UTAMA (SIDEBAR JENIS LAPORAN + FILTER & LIVE PREVIEW) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Kolom Kiri: Daftar Jenis Laporan */}
+        <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
+            Jenis Laporan ({REPORT_TABS.length})
+          </div>
+          <div className="p-1.5 space-y-1">
             {REPORT_TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTabLaporan === tab.id;
@@ -1143,34 +1002,69 @@ export default function LaporanStokGudang({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTabLaporan(tab.id)}
-                  className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all cursor-pointer ${
                     active
-                      ? 'bg-sky-50 text-[#004a73] font-bold border-l-4 border-[#004a73]'
-                      : 'text-slate-600 hover:bg-slate-50'
+                      ? 'bg-[#004a73] text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#004a73]' : 'text-slate-400'}`} />
-                  <span>{tab.label}</span>
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                      active ? 'bg-white/20 text-white' : 'bg-slate-100 text-[#004a73]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold leading-tight truncate">{tab.label}</div>
+                    <div
+                      className={`text-[10px] truncate mt-0.5 ${
+                        active ? 'text-sky-100' : 'text-slate-400'
+                      }`}
+                    >
+                      {tab.desc}
+                    </div>
+                  </div>
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : 'text-slate-300'}`}
+                  />
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Kolom Kanan: Card Filter Laporan */}
-        <div className="md:col-span-9">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="bg-[#004a73] text-white px-4 py-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2 font-bold text-xs">
-                <activeTabMeta.icon className="w-4 h-4 text-white" />
-                <span>{activeTabMeta.label}</span>
+        {/* Kolom Kanan: Filter + Live Preview Tabel */}
+        <div className="lg:col-span-9 space-y-3">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-visible">
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 rounded-t-xl flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-extrabold text-xs text-slate-800">
+                <activeTabMeta.icon className="w-4 h-4 text-[#004a73]" />
+                <span>Filter {activeTabMeta.label}</span>
               </div>
-              <span className="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded">
-                FORMAT TABEL AKUNTANSI
-              </span>
+
+              {/* Preset Periode Cepat */}
+              <div className="flex items-center gap-1 flex-wrap">
+                {[
+                  { id: 'today', label: 'Hari Ini' },
+                  { id: '7d', label: '7 Hari' },
+                  { id: 'thisMonth', label: 'Bulan Ini' },
+                  { id: 'lastMonth', label: 'Bulan Lalu' },
+                  { id: 'thisYear', label: 'Tahun Ini' },
+                ].map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyDatePreset(p.id)}
+                    className="px-2 py-1 rounded-md text-[10.5px] font-bold bg-white hover:bg-sky-50 text-slate-600 hover:text-[#004a73] border border-slate-200 hover:border-sky-300 transition-colors cursor-pointer"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-3.5">
+            <div className="p-3.5 space-y-3">
               {/* Filter Khusus Bahan Baku vs Produk */}
               {activeTabLaporan === 'bahan-baku' ? (
                 <div>
@@ -1276,7 +1170,7 @@ export default function LaporanStokGudang({
                       </div>
 
                       {isProductDropdownOpen && (
-                        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white rounded-xl border border-slate-300 shadow-xl overflow-hidden font-sans">
+                        <div className="absolute left-0 right-0 top-full mt-1.5 z-[999] bg-white rounded-xl border border-slate-300 shadow-2xl overflow-hidden font-sans">
                           <div className="p-2 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
                             <Search className="w-4 h-4 text-[#004a73] shrink-0" />
                             <input
@@ -1385,26 +1279,51 @@ export default function LaporanStokGudang({
               </div>
 
               {/* Tombol Cetak (Tab Baru) & Download Excel */}
-              <div className="pt-2 flex items-center gap-2">
+              <div className="pt-1 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCetakTargetBlank}
-                  className="flex-1 h-9.5 bg-[#004a73] hover:bg-[#003958] text-white font-bold text-xs rounded-lg shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="flex-1 h-9 bg-gradient-to-r from-[#004a73] to-[#0369a1] hover:from-[#003958] hover:to-[#075985] text-white font-extrabold text-xs rounded-lg shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.99]"
                 >
                   <Printer className="w-4 h-4 stroke-[2.5]" />
-                  <span>Cetak {activeTabMeta.label}</span>
+                  <span>Cetak / PDF ({activeTabMeta.label})</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleDownloadExcel}
-                  className="h-9.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-lg shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.99]"
                   title="Download Laporan Format Excel (.xlsx)"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Excel</span>
+                  <span>Export Excel</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* 3. LIVE PREVIEW TABEL LAPORAN (FORMAT SAMA PERSIS DENGAN HASIL CETAK) */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-black text-slate-900 uppercase">
+                  {previewPayload.docTitle}
+                </div>
+                <div className="text-[11px] font-bold text-slate-600">
+                  {previewPayload.periodeText}
+                  {previewPayload.subtitleText ? ` • ${previewPayload.subtitleText}` : ''}
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded bg-sky-100 text-[#004a73] text-[10px] font-extrabold uppercase">
+                Live Preview
+              </span>
+            </div>
+
+            <div className="p-3 overflow-x-auto max-h-[460px] overflow-y-auto">
+              <div
+                className="formal-report-preview"
+                dangerouslySetInnerHTML={{ __html: previewPayload.tableHtml }}
+              />
             </div>
           </div>
         </div>

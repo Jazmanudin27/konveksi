@@ -5,6 +5,113 @@
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* CSS Variables Standar Laporan Formal (bisa dipakai di semua halaman laporan & modal) */
+:root {
+  --report-header-bg: #004a73;
+  --report-header-bg-hover: #003958;
+  --report-header-color: #ffffff;
+  --report-border-color: #1e293b;
+  --report-body-bg: #ffffff;
+  --report-row-hover-bg: #f8fafc;
+  --report-footer-bg: #e2e8f0;
+  --report-footer-color: #0f172a;
+}
+
+.formal-report-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--report-border-color);
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  font-size: 11px;
+  background: var(--report-body-bg);
+}
+
+.formal-report-table th,
+.formal-report-table td {
+  border: 1px solid var(--report-border-color) !important;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+
+.formal-report-table thead th {
+  background-color: var(--report-header-bg) !important;
+  color: var(--report-header-color) !important;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+
+.formal-report-table tbody tr {
+  background-color: var(--report-body-bg) !important;
+}
+
+.formal-report-table tbody tr:hover {
+  background-color: var(--report-row-hover-bg) !important;
+}
+
+.formal-report-table tfoot td {
+  background-color: var(--report-footer-bg) !important;
+  color: var(--report-footer-color) !important;
+  font-weight: 700;
+  border-top: 1.5px solid var(--report-border-color) !important;
+}
+
+.formal-report-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--report-border-color);
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  font-size: 11px;
+  background: var(--report-body-bg);
+}
+
+.formal-report-preview th,
+.formal-report-preview td {
+  border: 1px solid var(--report-border-color) !important;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+
+.formal-report-preview thead th {
+  background-color: var(--report-header-bg) !important;
+  color: var(--report-header-color) !important;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+
+.formal-report-preview tbody td {
+  background-color: var(--report-body-bg) !important;
+  color: #111827;
+}
+
+.formal-report-preview tbody tr:hover td {
+  background-color: var(--report-row-hover-bg) !important;
+}
+
+.formal-report-preview td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.formal-report-preview td.ctr {
+  text-align: center;
+}
+
+.formal-report-preview td.txt {
+  text-align: left;
+  white-space: normal;
+}
+
+.formal-report-preview tfoot td {
+  background-color: var(--report-footer-bg) !important;
+  color: var(--report-footer-color) !important;
+  font-weight: 700;
+  border-top: 1.5px solid var(--report-border-color) !important;
+}
+
 /* Skala global lebih ringkas (form, button, tabel, kartu, modal ikut mengecil proporsional) */
 html {
   font-size: 14.5px;

@@ -56,7 +56,8 @@ async function getAntreanSelect(whereClause = '', params = []) {
       p.kategori,
       p.varian,
       p.ukuran,
-      p.sku_bahan as skuBahan
+      p.sku_bahan as skuBahan,
+      p.gambar as gambarProduk
     FROM antrean a
     LEFT JOIN products p ON a.sku = p.sku
     ${whereClause}

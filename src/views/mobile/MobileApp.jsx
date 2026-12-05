@@ -342,6 +342,7 @@ export default function MobileApp({
         <DivisiMobile
           division={userRole}
           antreanList={antreanList}
+          products={products}
           currentUser={currentUser}
           onNextStatus={handleOpenNextStatus}
           onOpenScanner={() => setIsGlobalScannerOpen(true)}
@@ -503,6 +504,7 @@ export default function MobileApp({
             ) : (
               <AntreanMobile
                 antreanList={antreanList}
+                products={products}
                 onOpenAddAntrean={() => setIsAddAntreanOpen(true)}
                 onNextStatus={handleOpenNextStatus}
                 isGudang={true}
@@ -571,6 +573,7 @@ export default function MobileApp({
               <div className="p-3.5">
                 <AntreanMobile
                   antreanList={antreanList}
+                  products={products}
                   onOpenAddAntrean={() => setIsAddAntreanOpen(true)}
                   onNextStatus={handleOpenNextStatus}
                   isGudang={isGudang}

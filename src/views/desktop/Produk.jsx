@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Package,
   CheckCircle2,
@@ -31,10 +31,12 @@ import {
   LayoutGrid,
   ListFilter,
   Folders,
+  Image as ImageIcon,
 } from "lucide-react";
 import { api } from "../../services/api";
 import { Swal } from "../../utils/swal";
 import ImportProdukModal from "./produk/ImportProdukModal";
+import { compressImageFileToDataUrl } from "../../utils/imageUpload";
 
 const PRODUCT_STATUSES = [
   { value: 'Aktif', label: 'Aktif', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -366,12 +368,22 @@ export default function Produk({
   };
 
   const handleSaveProduct = (formData) => {
-    if (modalMode === "edit" && editingProduct) {
-      setProducts((prev) =>
-        prev.map((p) =>
-          p.id === editingProduct.id ? { ...formData, id: p.id } : p,
-        ),
+    const syncSiblingImg = (list, saved) => {
+      if (!saved.applyGambarToInduk || !saved.gambar || !saved.skuInduk) return list;
+      return list.map((p) =>
+        p.skuInduk === saved.skuInduk && !p.gambar
+          ? { ...p, gambar: saved.gambar }
+          : p,
       );
+    };
+
+    if (modalMode === "edit" && editingProduct) {
+      setProducts((prev) => {
+        const updated = prev.map((p) =>
+          p.id === editingProduct.id ? { ...formData, id: p.id } : p,
+        );
+        return syncSiblingImg(updated, formData);
+      });
       api
         .updateProduct(editingProduct.id, formData)
         .catch((e) => console.warn("Gagal update produk ke SQLite:", e));
@@ -384,7 +396,7 @@ export default function Produk({
         ...formData,
         id: Date.now(),
       };
-      setProducts((prev) => [newEntry, ...prev]);
+      setProducts((prev) => syncSiblingImg([newEntry, ...prev], formData));
       api
         .createProduct(formData)
         .catch((e) => console.warn("Gagal tambah produk ke SQLite:", e));
@@ -795,6 +807,7 @@ export default function Produk({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {groupedSkuIndukList.map((group) => {
             const previewColors = group.colors.slice(0, 7);
+            const groupImg = group.variants.find((v) => v.gambar)?.gambar || "";
 
             return (
               <div
@@ -803,6 +816,15 @@ export default function Produk({
               >
                 {/* Header Card */}
                 <div>
+                  {groupImg && (
+                    <div className="mb-2.5 w-full h-32 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden">
+                      <img
+                        src={groupImg}
+                        alt={group.namaProduk}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-mono text-xs font-black text-white bg-[#0369a1] px-2.5 py-0.5 rounded-md shadow-2xs tracking-wide">
                       {group.skuInduk}
@@ -910,6 +932,7 @@ export default function Produk({
             groupedSkuIndukList.map((group) => {
               const expanded = isExpanded(group.skuInduk);
               const activeColor = colorFilter[group.skuInduk] || "SEMUA";
+              const groupImg = group.variants.find((v) => v.gambar)?.gambar || "";
               const displayedVariants = group.variants.filter((v) => {
                 if (activeColor !== "SEMUA" && (v.varian || "").toLowerCase() !== activeColor.toLowerCase()) {
                   return false;
@@ -938,9 +961,17 @@ export default function Produk({
                         )}
                       </button>
 
-                      <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-600 to-cyan-500 text-white flex items-center justify-center font-black text-xs shadow-xs shrink-0">
-                        <Shirt className="w-4 h-4" />
-                      </div>
+                      {groupImg ? (
+                        <img
+                          src={groupImg}
+                          alt={group.namaProduk}
+                          className="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-xs shrink-0 bg-white"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-600 to-cyan-500 text-white flex items-center justify-center font-black text-xs shadow-xs shrink-0">
+                          <Shirt className="w-4 h-4" />
+                        </div>
+                      )}
 
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
@@ -2054,9 +2085,29 @@ function FormModalProduk({
           0,
     stok: editingProduct?.stok || 0,
     minStok: editingProduct?.minStok || 0,
+    gambar: editingProduct?.gambar || createPreset?.gambar || "",
+    applyGambarToInduk: false,
   });
 
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const fileImgRef = useRef(null);
+
   if (!isOpen) return null;
+
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingImg(true);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      setFormData((prev) => ({ ...prev, gambar: dataUrl }));
+    } catch (err) {
+      Swal.fire("Gagal Upload Gambar", err.message || "File gambar tidak valid.", "error");
+    } finally {
+      setUploadingImg(false);
+    }
+  };
 
   const quickColors = [
     { name: "Hitam", hex: "#111827" },
@@ -2518,6 +2569,100 @@ function FormModalProduk({
                 </div>
               </div>
 
+              {/* Card Upload Foto / Gambar Produk */}
+              <div className="bg-white border border-[#bfdbfe] rounded-lg p-3 shadow-2xs space-y-2">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0369a1] uppercase tracking-wide">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0284c7]" />
+                    <span>3. FOTO / GAMBAR PRODUK</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    JPG / PNG / WebP (Otomatis dikompres)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  {formData.gambar ? (
+                    <img
+                      src={formData.gambar}
+                      alt={formData.namaProduk || "Preview"}
+                      className="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-slate-50 shrink-0 shadow-2xs"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-slate-400 shrink-0">
+                      <ImageIcon className="w-5 h-5" />
+                      <span className="text-[9px] mt-0.5 font-semibold">Kosong</span>
+                    </div>
+                  )}
+
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        disabled={uploadingImg}
+                        onClick={() => fileImgRef.current?.click()}
+                        className="px-3 h-7 rounded bg-[#0284c7] hover:bg-[#0369a1] disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>
+                          {uploadingImg
+                            ? "Memproses..."
+                            : formData.gambar
+                              ? "Ganti Foto"
+                              : "Upload Foto"}
+                        </span>
+                      </button>
+
+                      {formData.gambar && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              gambar: "",
+                              applyGambarToInduk: false,
+                            }))
+                          }
+                          className="px-2.5 h-7 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Hapus</span>
+                        </button>
+                      )}
+
+                      <input
+                        ref={fileImgRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageChange}
+                        className="hidden"
+                      />
+                    </div>
+
+                    {formData.gambar ? (
+                      <label className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-600 font-semibold cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(formData.applyGambarToInduk)}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              applyGambarToInduk: e.target.checked,
+                            }))
+                          }
+                          className="rounded cursor-pointer"
+                        />
+                        <span>Terapkan ke semua varian 1 SKU Induk (yang belum ada foto)</span>
+                      </label>
+                    ) : (
+                      <p className="text-[10.5px] text-slate-400">
+                        Gambar ini tampil di katalog &amp; detail permintaan di Mobile.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               {/* LIVE PRODUCT PREVIEW CARD (MENARIK & VISUAL REALTIME) */}
               <div className="bg-gradient-to-br from-[#0c1a30] to-[#1e293b] rounded-lg p-3 text-white border border-slate-700 shadow-sm space-y-2">
                 <div className="flex items-center justify-between text-[10.5px] uppercase tracking-wider text-slate-400 font-bold border-b border-slate-700/80 pb-1.5">
@@ -2531,12 +2676,20 @@ function FormModalProduk({
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <div
-                    className="w-10 h-10 rounded-lg shrink-0 border-2 border-white/30 shadow-xs flex items-center justify-center text-white font-extrabold text-xs"
-                    style={{ backgroundColor: formData.warnaHex || "#111827" }}
-                  >
-                    <Shirt className="w-5 h-5 drop-shadow-sm opacity-90" />
-                  </div>
+                  {formData.gambar ? (
+                    <img
+                      src={formData.gambar}
+                      alt={formData.namaProduk || "Produk"}
+                      className="w-12 h-12 rounded-lg shrink-0 object-cover border-2 border-white/40 shadow-xs bg-white"
+                    />
+                  ) : (
+                    <div
+                      className="w-10 h-10 rounded-lg shrink-0 border-2 border-white/30 shadow-xs flex items-center justify-center text-white font-extrabold text-xs"
+                      style={{ backgroundColor: formData.warnaHex || "#111827" }}
+                    >
+                      <Shirt className="w-5 h-5 drop-shadow-sm opacity-90" />
+                    </div>
+                  )}
 
                   <div className="flex-1 min-w-0">
                     <h4 className="text-xs sm:text-sm font-extrabold text-white truncate leading-tight">
@@ -2696,22 +2849,40 @@ function DetailModalProduk({ product, onClose, getBadgeClass }) {
         </div>
 
         {/* 2. BODY KONTEN */}
-        <div className="p-6 space-y-4 -mt-3 relative z-10 bg-white rounded-t-3xl shadow-sm">
+        <div className="p-6 space-y-4 -mt-3 relative z-10 bg-white rounded-t-3xl shadow-sm max-h-[75vh] overflow-y-auto">
+          {product.gambar && (
+            <div className="w-full rounded-2xl border border-slate-200 bg-slate-100 overflow-hidden">
+              <img
+                src={product.gambar}
+                alt={product.namaProduk}
+                className="w-full max-h-56 object-contain mx-auto"
+              />
+            </div>
+          )}
+
           {/* Identitas Produk & Kategori */}
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-3.5">
-              <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center shadow-md border-2 border-white shrink-0 relative overflow-hidden"
-                style={{ backgroundColor: swatchColor }}
-              >
-                <Shirt
-                  className="w-7 h-7"
-                  style={{
-                    color: swatchColor === "#ffffff" ? "#0f172a" : "#ffffff",
-                    filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.3))",
-                  }}
+              {product.gambar ? (
+                <img
+                  src={product.gambar}
+                  alt={product.namaProduk}
+                  className="w-14 h-14 rounded-2xl object-cover shadow-md border-2 border-white shrink-0 bg-slate-100"
                 />
-              </div>
+              ) : (
+                <div
+                  className="w-14 h-14 rounded-2xl flex items-center justify-center shadow-md border-2 border-white shrink-0 relative overflow-hidden"
+                  style={{ backgroundColor: swatchColor }}
+                >
+                  <Shirt
+                    className="w-7 h-7"
+                    style={{
+                      color: swatchColor === "#ffffff" ? "#0f172a" : "#ffffff",
+                      filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.3))",
+                    }}
+                  />
+                </div>
+              )}
               <div>
                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
                   <span className="text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-md bg-[#0369a1] text-white font-mono shadow-2xs">

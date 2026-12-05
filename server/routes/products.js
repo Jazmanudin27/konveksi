@@ -36,6 +36,7 @@ router.get('/', async (req, res) => {
         harga: hargaJual,
         hpp: hppValue,
         hargaPotong: Number(r.harga_potong || 0),
+        gambar: r.gambar || '',
         kebutuhanBahan: Array.isArray(parsedKebutuhan) ? parsedKebutuhan : [],
         tanggalUpdate: r.tanggal_update
       };
@@ -106,18 +107,27 @@ router.post('/import', async (req, res) => {
 
 // POST create product
 router.post('/', async (req, res) => {
-  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong } = req.body;
+  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong, gambar, applyGambarToInduk } = req.body;
   const hppValue = hpp !== undefined && hpp !== null && Number(hpp) > 0
     ? Number(hpp)
     : Math.round(Number(harga || 0) * 0.70);
   const skuIndukVal = (skuInduk || kategori || namaProduk || '').trim();
+  const gambarVal = gambar ? String(gambar) : null;
 
   try {
     const info = await db.run(`
-      INSERT INTO products (sku_induk, sku, sku_bahan, nama_produk, kategori, varian, warna_hex, ukuran, stok, min_stok, status, harga, hpp, harga_potong)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), Number(minStok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0)]);
-    res.status(201).json({ id: Number(info.insertId), ...req.body, skuInduk: skuIndukVal, minStok: Number(minStok || 0), hpp: hppValue, hargaPotong: Number(hargaPotong || 0) });
+      INSERT INTO products (sku_induk, sku, sku_bahan, nama_produk, kategori, varian, warna_hex, ukuran, stok, min_stok, status, harga, hpp, harga_potong, gambar)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), Number(minStok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0), gambarVal]);
+
+    if (applyGambarToInduk && gambarVal && skuIndukVal) {
+      await db.run(
+        `UPDATE products SET gambar = ? WHERE sku_induk = ? AND (gambar IS NULL OR gambar = '')`,
+        [gambarVal, skuIndukVal]
+      );
+    }
+
+    res.status(201).json({ id: Number(info.insertId), ...req.body, skuInduk: skuIndukVal, minStok: Number(minStok || 0), hpp: hppValue, hargaPotong: Number(hargaPotong || 0), gambar: gambarVal || '' });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -126,19 +136,28 @@ router.post('/', async (req, res) => {
 // PUT update product
 router.put('/:id', async (req, res) => {
   const { id } = req.params;
-  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong } = req.body;
+  const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, minStok, status, harga, hpp, hargaPotong, gambar, applyGambarToInduk } = req.body;
   const hppValue = hpp !== undefined && hpp !== null && Number(hpp) > 0
     ? Number(hpp)
     : Math.round(Number(harga || 0) * 0.70);
   const skuIndukVal = (skuInduk || kategori || namaProduk || '').trim();
+  const gambarVal = gambar ? String(gambar) : null;
 
   try {
     await db.run(`
       UPDATE products
-      SET sku_induk = ?, sku = ?, sku_bahan = ?, nama_produk = ?, kategori = ?, varian = ?, warna_hex = ?, ukuran = ?, stok = ?, min_stok = ?, status = ?, harga = ?, hpp = ?, harga_potong = ?
+      SET sku_induk = ?, sku = ?, sku_bahan = ?, nama_produk = ?, kategori = ?, varian = ?, warna_hex = ?, ukuran = ?, stok = ?, min_stok = ?, status = ?, harga = ?, hpp = ?, harga_potong = ?, gambar = ?
       WHERE id = ?
-    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), Number(minStok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0), id]);
-    res.json({ success: true, id: Number(id), skuInduk: skuIndukVal, minStok: Number(minStok || 0), hpp: hppValue, hargaPotong: Number(hargaPotong || 0) });
+    `, [skuIndukVal, sku, skuBahan || null, namaProduk, kategori, varian || null, warnaHex || null, ukuran || null, Number(stok || 0), Number(minStok || 0), status || 'Aktif', Number(harga || 0), hppValue, Number(hargaPotong || 0), gambarVal, id]);
+
+    if (applyGambarToInduk && gambarVal && skuIndukVal) {
+      await db.run(
+        `UPDATE products SET gambar = ? WHERE sku_induk = ? AND (gambar IS NULL OR gambar = '')`,
+        [gambarVal, skuIndukVal]
+      );
+    }
+
+    res.json({ success: true, id: Number(id), skuInduk: skuIndukVal, minStok: Number(minStok || 0), hpp: hppValue, hargaPotong: Number(hargaPotong || 0), gambar: gambarVal || '' });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

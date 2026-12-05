@@ -3,9 +3,11 @@ import { Search, Plus, Scissors, ChevronRight, Share2, Boxes, Shirt, Camera, QrC
 import ShareTrackingModal from '../../components/common/ShareTrackingModal';
 import ScannerModal from '../../components/common/ScannerModal';
 import CetakSpkModal from '../desktop/antrean/CetakSpkModal';
+import DetailPermintaanModalMobile from './DetailPermintaanModalMobile';
 
 export default function AntreanMobile({
   antreanList = [],
+  products = [],
   onOpenAddAntrean,
   onNextStatus,
   isGudang = false,
@@ -16,7 +18,26 @@ export default function AntreanMobile({
   const [antreanFilterStatus, setAntreanFilterStatus] = useState(isCutting ? 'Menunggu Cutting' : 'SEMUA');
   const [shareItem, setShareItem] = useState(null);
   const [qrItem, setQrItem] = useState(null);
+  const [detailItem, setDetailItem] = useState(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  const getProductBySku = (sku) =>
+    products.find((p) => (p.sku || '').toLowerCase() === (sku || '').toLowerCase()) || null;
+
+  const getNextLabel = (it) => {
+    if (!it) return '';
+    const isTungguCutting = it.status === 'Menunggu Cutting' || it.status === 'Draft';
+    const isSedangCutting = it.status === 'Proses Cutting' || it.status === 'Sedang Diproses';
+    if (isGudang || (isCutting && isSedangCutting) || it.status === 'Selesai Gudang' || it.status === 'Selesai') {
+      return '';
+    }
+    if (isTungguCutting) return 'Proses Cutting';
+    if (isSedangCutting) return 'Ambil Jahitan';
+    if (it.status === 'Proses Jahit') return 'Serah QC';
+    if (it.status === 'Proses QC') return 'Serah Finishing';
+    if (it.status === 'Proses Finishing') return 'Masuk Gudang';
+    return '';
+  };
 
   const normalizedList = useMemo(() => {
     return antreanList.map((item) => {
@@ -265,11 +286,14 @@ export default function AntreanMobile({
         {filteredAntrean.map((item) => {
           const isTungguCutting = item.status === 'Menunggu Cutting' || item.status === 'Draft';
           const isSedangCutting = item.status === 'Proses Cutting';
+          const matchedProd = getProductBySku(item.sku);
+          const cardImg = item.gambarProduk || matchedProd?.gambar || '';
 
           return (
             <div
               key={item.id}
-              className={`bg-white p-3.5 rounded-3xl border shadow-xs space-y-2 transition-all ${
+              onClick={() => setDetailItem(item)}
+              className={`bg-white p-3.5 rounded-3xl border shadow-xs space-y-2 transition-all cursor-pointer active:scale-[0.99] ${
                 isTungguCutting
                   ? 'border-blue-200 border-l-4 border-l-blue-600'
                   : isSedangCutting
@@ -296,15 +320,26 @@ export default function AntreanMobile({
               </div>
 
               <div>
-                <div className="font-extrabold text-xs text-slate-900 leading-snug">{item.namaProduk}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  SKU: <span className="font-mono text-slate-700 font-bold">{item.sku}</span> • {item.varian} ({item.ukuran})
-                </div>
-                {item.skuBahan && (
-                  <div className="text-[10px] text-slate-400 mt-0.5">
-                    Bahan: {item.skuBahan}
+                <div className="flex items-start gap-2.5">
+                  {cardImg && (
+                    <img
+                      src={cardImg}
+                      alt={item.namaProduk}
+                      className="w-12 h-12 rounded-2xl object-cover border border-slate-200 shrink-0 bg-slate-50"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-extrabold text-xs text-slate-900 leading-snug">{item.namaProduk}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      SKU: <span className="font-mono text-slate-700 font-bold">{item.sku}</span> • {item.varian} ({item.ukuran})
+                    </div>
+                    {item.skuBahan && (
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        Bahan: {item.skuBahan}
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
 
                 {/* Rincian Kebutuhan Bahan Baku per Pcs yang Diinput Gudang */}
                 {Array.isArray(item.kebutuhanBahan) && item.kebutuhanBahan.length > 0 && (
@@ -343,7 +378,10 @@ export default function AntreanMobile({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setQrItem(item)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setQrItem(item);
+                    }}
                     className="p-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-700 active:scale-95 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
                     title="Lihat Label QR Code"
                   >
@@ -352,7 +390,10 @@ export default function AntreanMobile({
 
                   <button
                     type="button"
-                    onClick={() => setShareItem(item)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShareItem(item);
+                    }}
                     className="p-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 active:scale-95 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
                     title="Bagikan Link Live Tracking ke Pelanggan"
                   >
@@ -362,7 +403,10 @@ export default function AntreanMobile({
                   {/* Admin Gudang & Admin Cutting (saat sedang cutting) tidak serahkan ke jahit */}
                   {!isGudang && (!isCutting || !isSedangCutting) && item.status !== 'Selesai Gudang' && item.status !== 'Selesai' && (
                     <button
-                      onClick={() => onNextStatus(item)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNextStatus(item);
+                      }}
                       className={`text-[10.5px] font-bold active:scale-95 px-3 py-1.5 rounded-xl shadow-xs transition-all flex items-center gap-1 cursor-pointer text-white ${
                         isTungguCutting
                           ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/20'
@@ -434,11 +478,33 @@ export default function AntreanMobile({
         }}
       />
 
+      {/* Modal Detail Permintaan + Gambar Produk */}
+      <DetailPermintaanModalMobile
+        isOpen={Boolean(detailItem)}
+        item={detailItem}
+        product={detailItem ? getProductBySku(detailItem.sku) : null}
+        onClose={() => setDetailItem(null)}
+        onOpenQr={(it) => {
+          setDetailItem(null);
+          setQrItem(it);
+        }}
+        onShare={(it) => {
+          setDetailItem(null);
+          setShareItem(it);
+        }}
+        nextActionLabel={getNextLabel(detailItem)}
+        onNextStatus={(it) => {
+          setDetailItem(null);
+          if (onNextStatus) onNextStatus(it);
+        }}
+      />
+
       {/* Modal QR Code Label (Khusus Mobile langsung tampil Modal) */}
       <CetakSpkModal
         isOpen={Boolean(qrItem)}
         antrean={qrItem}
         antreanList={normalizedList}
+        products={products}
         onClose={() => setQrItem(null)}
         forceModal={true}
       />

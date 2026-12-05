@@ -15,7 +15,8 @@ import {
   Monitor,
   Clock,
 } from 'lucide-react';
-import { openPrintLabelsTab } from '../../utils/qrLabel';
+import DetailPermintaanModalMobile from './DetailPermintaanModalMobile';
+import CetakSpkModal from '../desktop/antrean/CetakSpkModal';
 
 const DIVISION_CONFIG = {
   cutting: {
@@ -63,6 +64,7 @@ const DIVISION_CONFIG = {
 export default function DivisiMobile({
   division = 'cutting', // 'cutting' | 'qc' | 'finishing'
   antreanList = [],
+  products = [],
   currentUser = null,
   onNextStatus,
   onOpenScanner,
@@ -76,6 +78,11 @@ export default function DivisiMobile({
   const [activeTab, setActiveTab] = useState(cfg.tabs[0].key);
   const [searchTerm, setSearchTerm] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [detailItem, setDetailItem] = useState(null);
+  const [qrItem, setQrItem] = useState(null);
+
+  const getProductBySku = (sku) =>
+    products.find((p) => (p.sku || '').toLowerCase() === (sku || '').toLowerCase()) || null;
 
   const handleRefreshClick = async () => {
     if (!onRefresh) return;
@@ -255,15 +262,25 @@ export default function DivisiMobile({
           currentList.map((item) => {
             const actionLabel = getActionLabel(item);
             const isUrgent = item.prioritas === 'Urgent';
+            const matchedProd = getProductBySku(item.sku);
+            const cardImg = item.gambarProduk || matchedProd?.gambar || '';
 
             return (
               <div
                 key={item.id}
-                className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2.5"
+                onClick={() => setDetailItem(item)}
+                className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2.5 cursor-pointer active:scale-[0.99] transition-transform"
               >
-                {/* Top Row: No SPK + Qty */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                {/* Top Row: Thumbnail (jika ada) + No SPK + Qty */}
+                <div className="flex items-start justify-between gap-2.5">
+                  {cardImg && (
+                    <img
+                      src={cardImg}
+                      alt={item.namaProduk || item.sku}
+                      className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-50"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-mono font-black text-xs text-slate-900">
                         {item.noAntrian}
@@ -313,9 +330,12 @@ export default function DivisiMobile({
                 <div className="flex items-center gap-2 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => openPrintLabelsTab(item)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setQrItem(item);
+                    }}
                     className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                    title="Cetak Label QR"
+                    title="Lihat / Cetak Label QR"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>QR</span>
@@ -324,7 +344,10 @@ export default function DivisiMobile({
                   {actionLabel && onNextStatus && (
                     <button
                       type="button"
-                      onClick={() => onNextStatus(item)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNextStatus(item);
+                      }}
                       className={`flex-1 py-2 px-3 rounded-xl ${cfg.accentBg} text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-98 cursor-pointer`}
                     >
                       <span>{actionLabel}</span>
@@ -337,6 +360,33 @@ export default function DivisiMobile({
           })
         )}
       </div>
+
+      {/* Modal Detail Permintaan + Gambar Produk */}
+      <DetailPermintaanModalMobile
+        isOpen={Boolean(detailItem)}
+        item={detailItem}
+        product={detailItem ? getProductBySku(detailItem.sku) : null}
+        onClose={() => setDetailItem(null)}
+        onOpenQr={(it) => {
+          setDetailItem(null);
+          setQrItem(it);
+        }}
+        nextActionLabel={detailItem ? getActionLabel(detailItem) || '' : ''}
+        onNextStatus={(it) => {
+          setDetailItem(null);
+          if (onNextStatus) onNextStatus(it);
+        }}
+      />
+
+      {/* Modal QR Code Label */}
+      <CetakSpkModal
+        isOpen={Boolean(qrItem)}
+        antrean={qrItem}
+        antreanList={antreanList}
+        products={products}
+        onClose={() => setQrItem(null)}
+        forceModal={true}
+      />
     </div>
   );
 }

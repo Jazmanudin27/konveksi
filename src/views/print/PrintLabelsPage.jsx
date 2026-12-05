@@ -6,80 +6,59 @@ import { api } from '../../services/api';
 import { buildUnitQrValue } from '../../utils/qrLabel';
 
 const PAPER_MODES = [
-  { id: 'a4', label: 'A4 Grid 2 Kolom' },
-  { id: 'thermal-50x30', label: 'Thermal 50×30mm' },
   { id: 'thermal-58', label: 'Thermal 58mm' },
+  { id: 'a4', label: 'A4 Grid 2 Kolom' },
 ];
 
-const PAPER_STORAGE_KEY = 'konveksi_qr_paper_size';
+const PAPER_STORAGE_KEY = 'konveksi_qr_paper_size_v2';
 
 function readInitialPaperMode() {
   try {
     const saved = localStorage.getItem(PAPER_STORAGE_KEY);
     if (PAPER_MODES.some((m) => m.id === saved)) return saved;
   } catch (_) {}
-  return 'a4';
+  return 'thermal-58';
 }
 
 function getPrintCss(paperMode) {
-  if (paperMode === 'thermal-50x30') {
-    return `
-      @media print {
-        @page { size: 50mm 30mm; margin: 0; }
-        html, body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
-        #printable-labels-wrapper { padding: 0 !important; margin: 0 !important; }
-        #printable-labels-sheet {
-          display: block !important;
-          width: 50mm !important;
-          max-width: 50mm !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          gap: 0 !important;
-        }
-        .label-card-50x30 {
-          width: 50mm !important;
-          height: 30mm !important;
-          padding: 1.5mm 2mm !important;
-          margin: 0 !important;
-          border: none !important;
-          border-radius: 0 !important;
-          box-shadow: none !important;
-          break-inside: avoid !important;
-          page-break-inside: avoid !important;
-          break-after: page !important;
-          page-break-after: always !important;
-          overflow: hidden !important;
-        }
-        .label-card-50x30:last-child {
-          break-after: auto !important;
-          page-break-after: auto !important;
-        }
-      }
-    `;
-  }
-
   if (paperMode === 'thermal-58') {
     return `
       @media print {
-        @page { size: 58mm auto; margin: 2mm; }
-        html, body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
+        @page { size: 58mm auto; margin: 1.5mm 2mm; }
+        html, body {
+          margin: 0 !important;
+          padding: 0 !important;
+          width: 58mm !important;
+          background: #ffffff !important;
+          color: #000000 !important;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         #printable-labels-wrapper { padding: 0 !important; margin: 0 !important; }
         #printable-labels-sheet {
           display: block !important;
-          width: 54mm !important;
-          max-width: 54mm !important;
+          width: 100% !important;
+          max-width: 52mm !important;
           margin: 0 auto !important;
           padding: 0 !important;
+          border: none !important;
+          box-shadow: none !important;
         }
         .label-card-58 {
-          width: 54mm !important;
+          width: 100% !important;
+          padding: 2.5mm 1mm !important;
           box-shadow: none !important;
           border-left: none !important;
           border-right: none !important;
           border-top: none !important;
+          border-bottom: 1px dashed #000000 !important;
           border-radius: 0 !important;
+          color: #000000 !important;
           break-inside: avoid !important;
           page-break-inside: avoid !important;
+        }
+        .label-card-58:last-child {
+          border-bottom: none !important;
         }
       }
     `;
@@ -351,77 +330,38 @@ export default function PrintLabelsPage({ antreanId }) {
 
       {/* Area Preview & Cetak Label QR */}
       <div id="printable-labels-wrapper" className="py-6 px-4 print:p-0">
-        {paperMode === 'thermal-50x30' ? (
+        {paperMode === 'thermal-58' ? (
           <div
             id="printable-labels-sheet"
-            className="flex flex-wrap justify-center gap-3 max-w-[780px] mx-auto"
+            className="mx-auto bg-white shadow-sm border border-slate-200 px-[3mm] print:px-0 print:border-none print:shadow-none"
+            style={{ width: '58mm' }}
           >
             {labels.map((lbl) => (
               <div
                 key={lbl.key}
-                className="label-card-50x30 bg-white border border-dashed border-slate-400 rounded-md shadow-xs flex items-center gap-1.5 overflow-hidden"
-                style={{ width: '50mm', height: '30mm', padding: '1.5mm 2mm' }}
-              >
-                <div className="bg-white shrink-0 flex items-center justify-center">
-                  <QRCode value={lbl.qrValue} size={86} includeMargin={true} />
-                </div>
-                <div className="min-w-0 flex-1 flex flex-col justify-between h-full py-0.5 text-left">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="px-1 py-0.2 rounded bg-amber-600 text-white text-[6.5pt] font-extrabold leading-none">
-                      SPK
-                    </span>
-                    <span className="font-mono text-[7pt] font-bold text-slate-600 leading-none">
-                      {lbl.pcsIndex}/{lbl.totalQty}
-                    </span>
-                  </div>
-                  <div className="font-mono font-extrabold text-[7pt] text-slate-900 leading-tight truncate">
-                    #{lbl.noAntrian}
-                  </div>
-                  <div className="font-extrabold text-[7.5pt] text-slate-900 leading-tight line-clamp-2 break-words">
-                    {lbl.displayName}
-                  </div>
-                  <div className="font-mono font-bold text-[6.5pt] text-slate-600 leading-tight truncate">
-                    {lbl.displaySku}
-                  </div>
-                  <div className="text-[6.5pt] font-bold text-slate-500 leading-none">
-                    Pcs #{lbl.pcsIndex}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : paperMode === 'thermal-58' ? (
-          <div
-            id="printable-labels-sheet"
-            className="mx-auto bg-white shadow-sm border border-slate-200 print:border-none print:shadow-none"
-            style={{ width: '54mm' }}
-          >
-            {labels.map((lbl) => (
-              <div
-                key={lbl.key}
-                className="label-card-58 px-2 py-2.5 border-b border-dashed border-slate-400 flex flex-col items-center text-center"
+                className="label-card-58 py-2.5 border-b border-dashed border-slate-400 last:border-b-0 flex flex-col items-center text-center"
               >
                 <div className="w-full flex items-center justify-between mb-1">
-                  <span className="px-1.5 py-0.5 rounded bg-amber-600 text-white text-[8.5pt] font-extrabold leading-none">
+                  <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white print:bg-black print:text-white text-[8.5pt] font-extrabold leading-none">
                     SPK
                   </span>
-                  <span className="font-mono text-[8.5pt] font-bold text-slate-600 leading-none">
+                  <span className="font-mono text-[8.5pt] font-bold text-slate-900 print:text-black leading-none">
                     {lbl.pcsIndex}/{lbl.totalQty}
                   </span>
                 </div>
-                <div className="font-mono font-extrabold text-[9pt] text-slate-900 mb-1 break-all">
+                <div className="font-mono font-extrabold text-[9.5pt] text-slate-950 print:text-black mb-1 break-all">
                   #{lbl.noAntrian}
                 </div>
                 <div className="bg-white p-0.5">
-                  <QRCode value={lbl.qrValue} size={132} includeMargin={true} />
+                  <QRCode value={lbl.qrValue} size={136} includeMargin={true} />
                 </div>
-                <div className="mt-1 font-extrabold text-[9.5pt] text-slate-900 leading-tight break-words">
+                <div className="mt-1 font-extrabold text-[9.5pt] text-slate-950 print:text-black leading-tight break-words">
                   {lbl.displayName}
                 </div>
-                <div className="mt-0.5 font-mono font-bold text-[8pt] text-slate-600 break-all">
+                <div className="mt-0.5 font-mono font-bold text-[8pt] text-slate-800 print:text-black break-all">
                   {lbl.displaySku}
                 </div>
-                <div className="mt-0.5 text-[8pt] font-semibold text-slate-500">
+                <div className="mt-0.5 text-[8pt] font-bold text-slate-700 print:text-black">
                   Pcs #{lbl.pcsIndex}
                 </div>
               </div>

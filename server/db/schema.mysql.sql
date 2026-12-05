@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS products (
   harga DECIMAL(14,2) NOT NULL DEFAULT 0,
   hpp DECIMAL(14,2) NOT NULL DEFAULT 0,
   harga_potong DECIMAL(12,2) NOT NULL DEFAULT 0,
+  gambar LONGTEXT NULL,
   tanggal_update DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_prod_kategori (kategori),
   INDEX idx_prod_sku_induk (sku_induk)

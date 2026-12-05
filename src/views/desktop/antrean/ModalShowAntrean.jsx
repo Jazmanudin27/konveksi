@@ -15,9 +15,70 @@ import {
   Send,
   Share2,
   Layers,
+  Coins,
+  Boxes,
 } from 'lucide-react';
 import SewingMachineIcon from './SewingMachineIcon';
 import ShareTrackingModal from '../../../components/common/ShareTrackingModal';
+
+function getDisplayStatus(status) {
+  if (status === 'Sedang Diproses') return 'Proses Cutting';
+  if (status === 'Menunggu Penerimaan Gudang') return 'Selesai';
+  return status || 'Menunggu Cutting';
+}
+
+function getStatusBadgeClass(status) {
+  if (status === 'Menunggu Cutting' || status === 'Draft') {
+    return 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]';
+  }
+  if (status === 'Proses Cutting' || status === 'Sedang Diproses') {
+    return 'bg-[#eff6ff] text-[#0284c7] border-[#bae6fd]';
+  }
+  if (status === 'Proses Jahit') {
+    return 'bg-[#eef2ff] text-[#4338ca] border-[#c7d2fe]';
+  }
+  if (status === 'Proses QC') {
+    return 'bg-[#f0fdfa] text-[#0f766e] border-[#99f6e4]';
+  }
+  if (
+    status === 'Proses Finishing' ||
+    status === 'Selesai' ||
+    status === 'Selesai Gudang' ||
+    status === 'Menunggu Penerimaan Gudang' ||
+    status === 'Menunggu Approval Gudang'
+  ) {
+    return 'bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]';
+  }
+  return 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]';
+}
+
+function InfoRow({ label, value, mono = false }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2 text-xs">
+      <span className="text-slate-500 font-medium shrink-0">{label}</span>
+      <div
+        className={`text-right font-semibold text-slate-800 break-words min-w-0 ${
+          mono ? 'font-mono' : ''
+        }`}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function StageField({ label, value, mono = false, valueClass = 'text-slate-800' }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100 last:border-b-0 text-xs">
+      <span className="text-slate-500 font-medium shrink-0">{label}</span>
+      <span
+        className={`text-right font-bold truncate ${mono ? 'font-mono' : ''} ${valueClass}`}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
 
 export default function ModalShowAntrean({
   antrean,
@@ -29,15 +90,18 @@ export default function ModalShowAntrean({
   onSerahQc,
   onSerahFinishing,
   onSelesaiFinishing,
-  onRollbackTahap
+  onRollbackTahap,
 }) {
   const [isShareOpen, setIsShareOpen] = React.useState(false);
-  if (!antrean) return null;
-  const isUrgent = antrean.prioritas === 'Urgent';
-  const prod = products.find(p => p.sku === antrean.sku) || null;
+  const [activeCostTab, setActiveCostTab] = React.useState('bahan');
+
+  const prod = React.useMemo(() => {
+    if (!antrean?.sku) return null;
+    return products.find((p) => p.sku === antrean.sku) || null;
+  }, [products, antrean?.sku]);
 
   const kebutuhanBahanList = React.useMemo(() => {
-    if (!antrean.kebutuhanBahan) return [];
+    if (!antrean?.kebutuhanBahan) return [];
     if (Array.isArray(antrean.kebutuhanBahan)) return antrean.kebutuhanBahan;
     if (typeof antrean.kebutuhanBahan === 'string') {
       try {
@@ -48,11 +112,11 @@ export default function ModalShowAntrean({
       }
     }
     return [];
-  }, [antrean.kebutuhanBahan]);
+  }, [antrean?.kebutuhanBahan]);
 
   // Kalkulasi HPP Otomatis untuk tampilan detail antrean
   const hppShowData = React.useMemo(() => {
-    const qtyTarget = Math.max(1, Number(antrean.qty) || 1);
+    const qtyTarget = Math.max(1, Number(antrean?.qty) || 1);
 
     // Total Biaya Bahan
     const totalBahan = kebutuhanBahanList.reduce((acc, curr) => {
@@ -63,23 +127,23 @@ export default function ModalShowAntrean({
 
     // Upah Borongan (Cutting, Jahit, Finishing)
     const biayaCut = Number(
-      antrean.totalBiayaCutting ||
-        qtyTarget * (Number(antrean.tarifCutting) || 1500)
+      antrean?.totalBiayaCutting ||
+        qtyTarget * (Number(antrean?.tarifCutting) || 1500)
     );
     const biayaJht = Number(
-      antrean.totalBiayaJahit ||
-        qtyTarget * (Number(antrean.tarifJahit) || 3500)
+      antrean?.totalBiayaJahit ||
+        qtyTarget * (Number(antrean?.tarifJahit) || 3500)
     );
     const biayaFin = Number(
-      antrean.totalBiayaFinishing ||
-        qtyTarget * (Number(antrean.tarifFinishing) || 1000)
+      antrean?.totalBiayaFinishing ||
+        qtyTarget * (Number(antrean?.tarifFinishing) || 1000)
     );
     const totalUpah = biayaCut + biayaJht + biayaFin;
 
     // Total HPP & HPP Per Pcs
-    const totalHpp = Number(antrean.totalHpp) || totalBahan + totalUpah;
+    const totalHpp = Number(antrean?.totalHpp) || totalBahan + totalUpah;
     const hppPerPcs =
-      Number(antrean.hppPerPcs) || Math.round(totalHpp / qtyTarget);
+      Number(antrean?.hppPerPcs) || Math.round(totalHpp / qtyTarget);
 
     // Profit & Margin jika ada harga produk
     const hargaJual = Number(prod?.harga || 0);
@@ -101,42 +165,107 @@ export default function ModalShowAntrean({
     };
   }, [antrean, kebutuhanBahanList, prod]);
 
+  if (!antrean) return null;
+
+  const isUrgent = antrean.prioritas === 'Urgent';
+  const productImage = antrean.gambarProduk || prod?.gambar || '';
+  const displayStatus = getDisplayStatus(antrean.status);
+  const displayName = antrean.namaProduk || prod?.namaProduk || prod?.nama || '-';
+  const displayCategory = antrean.kategori || prod?.kategori || '-';
+  const displayVarian = antrean.varian || prod?.varian || 'Polos';
+  const displayUkuran = antrean.ukuran || prod?.ukuran || '';
+  const displayBahanUtama = antrean.skuBahan || prod?.skuBahan || prod?.sku_bahan || '-';
+
   // Logika Visibilitas: Sembunyikan tahap yang belum saatnya / belum diserahkan
   const showCutting = Boolean(
     antrean.tglSerahCutting ||
-    antrean.status === 'Menunggu Cutting' ||
-    antrean.status === 'Proses Cutting'
+      antrean.status === 'Menunggu Cutting' ||
+      antrean.status === 'Proses Cutting' ||
+      antrean.status === 'Sedang Diproses'
   );
 
   const showJahit = Boolean(
     antrean.tglSerahJahit ||
-    (antrean.tglSerahCutting && (antrean.status === 'Proses Cutting' || antrean.status === 'Proses Jahit'))
+      (antrean.tglSerahCutting &&
+        (antrean.status === 'Proses Cutting' ||
+          antrean.status === 'Sedang Diproses' ||
+          antrean.status === 'Proses Jahit'))
   );
 
   const showQc = Boolean(
     antrean.tglSerahQc ||
-    (antrean.tglSerahJahit && (antrean.status === 'Proses Jahit' || antrean.status === 'Proses QC'))
+      (antrean.tglSerahJahit &&
+        (antrean.status === 'Proses Jahit' || antrean.status === 'Proses QC'))
   );
 
   const showFinishing = Boolean(
     antrean.tglSerahFinishing ||
-    (antrean.tglSerahQc && (antrean.status === 'Proses QC' || antrean.status === 'Proses Finishing'))
+      (antrean.tglSerahQc &&
+        (antrean.status === 'Proses QC' || antrean.status === 'Proses Finishing'))
   );
 
   const showGudangJadi = Boolean(
     antrean.tglSerahGudang ||
-    antrean.status === 'Selesai' ||
-    antrean.status === 'Menunggu Penerimaan Gudang'
+      antrean.status === 'Selesai' ||
+      antrean.status === 'Selesai Gudang' ||
+      antrean.status === 'Menunggu Penerimaan Gudang' ||
+      antrean.status === 'Menunggu Approval Gudang'
   );
 
-  const visibleCardsCount = [showCutting, showJahit, showQc, showFinishing].filter(Boolean).length;
+  const visibleCardsCount = [
+    showCutting,
+    showJahit,
+    showQc,
+    showFinishing,
+    showGudangJadi,
+  ].filter(Boolean).length;
+
+  // Stepper horizontal 5 tahap
+  const pipelineSteps = [
+    {
+      key: 'cutting',
+      label: 'Cutting',
+      done: Boolean(antrean.tglSerahJahit || antrean.status === 'Proses Jahit' || antrean.status === 'Proses QC' || antrean.status === 'Proses Finishing' || showGudangJadi),
+      active: Boolean(antrean.status === 'Menunggu Cutting' || antrean.status === 'Proses Cutting' || antrean.status === 'Sedang Diproses'),
+    },
+    {
+      key: 'jahit',
+      label: 'Jahit',
+      done: Boolean(antrean.tglSerahQc || antrean.status === 'Proses QC' || antrean.status === 'Proses Finishing' || showGudangJadi),
+      active: antrean.status === 'Proses Jahit',
+    },
+    {
+      key: 'qc',
+      label: 'QC',
+      done: Boolean(antrean.tglSerahFinishing || antrean.status === 'Proses Finishing' || showGudangJadi),
+      active: antrean.status === 'Proses QC',
+    },
+    {
+      key: 'finishing',
+      label: 'Finishing',
+      done: showGudangJadi,
+      active: antrean.status === 'Proses Finishing',
+    },
+    {
+      key: 'gudang',
+      label: 'Gudang Jadi',
+      done: Boolean(antrean.tglSerahGudang || antrean.status === 'Selesai' || antrean.status === 'Selesai Gudang'),
+      active: antrean.status === 'Menunggu Approval Gudang' || antrean.status === 'Menunggu Penerimaan Gudang',
+    },
+  ];
+
+  const totalBahanQty = kebutuhanBahanList.reduce(
+    (sum, it) => sum + (Number(it.qty) || 0),
+    0
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-[#edf1f7] flex flex-col overflow-hidden animate-fade-in font-sans">
       {/* 1. TOP NAVBAR FULL SCREEN */}
-      <div className="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-3 sm:px-4 py-2 flex items-center justify-between shadow-sm shrink-0">
+      <div className="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0">
         <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={onClose}
             className="flex items-center gap-1.5 px-3 py-1 bg-white/15 hover:bg-white/25 text-white rounded-md text-xs font-bold transition-all cursor-pointer border border-white/20 shadow-xs"
             title="Kembali ke Daftar Antrean"
@@ -147,7 +276,7 @@ export default function ModalShowAntrean({
 
           <div className="h-4 w-px bg-white/30 hidden sm:block"></div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <ReceiptText className="w-4 h-4 text-white" />
             <h3 className="font-extrabold text-sm tracking-tight text-white">
               Detail Lembar Antrean Permintaan Produksi
@@ -158,7 +287,7 @@ export default function ModalShowAntrean({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center flex-wrap gap-2">
           {/* Tombol Serahkan Cutting */}
           {antrean.status === 'Menunggu Cutting' && (
             <button
@@ -174,7 +303,9 @@ export default function ModalShowAntrean({
           )}
 
           {/* Tombol Serahkan Jahit */}
-          {(antrean.status === 'Proses Cutting' || (antrean.tglSerahCutting && !antrean.tglSerahJahit)) && (
+          {(antrean.status === 'Proses Cutting' ||
+            antrean.status === 'Sedang Diproses' ||
+            (antrean.tglSerahCutting && !antrean.tglSerahJahit)) && (
             <button
               type="button"
               onClick={() => {
@@ -214,17 +345,19 @@ export default function ModalShowAntrean({
               <Send className="w-3.5 h-3.5" />
               <span>Serahkan ke Gudang Jadi</span>
             </button>
-          ) : (antrean.status === 'Proses QC' || antrean.tglSerahFinishing) && (
-            <button
-              type="button"
-              onClick={() => {
-                if (onSerahFinishing) onSerahFinishing(antrean);
-              }}
-              className="flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
-            >
-              <PackageCheck className="w-3.5 h-3.5" />
-              <span>Hasil QC & Finishing</span>
-            </button>
+          ) : (
+            (antrean.status === 'Proses QC' || antrean.tglSerahFinishing) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onSerahFinishing) onSerahFinishing(antrean);
+                }}
+                className="flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+              >
+                <PackageCheck className="w-3.5 h-3.5" />
+                <span>Hasil QC &amp; Finishing</span>
+              </button>
+            )
           )}
 
           {antrean.status === 'Menunggu Cutting' ? (
@@ -249,6 +382,7 @@ export default function ModalShowAntrean({
               <span>Batalkan Tahap (Undo)</span>
             </button>
           )}
+
           {/* Tombol Bagikan Link Tracking */}
           <button
             type="button"
@@ -271,610 +405,828 @@ export default function ModalShowAntrean({
         </div>
       </div>
 
-      {/* 2. BODY CONTAINER FULL SCREEN */}
-      <div className="flex-1 p-2 sm:p-2.5 overflow-y-auto space-y-2 flex flex-col min-h-0">
-        {/* 1. RINCIAN SPESIFIKASI PRODUK & BAHAN (PALING ATAS) */}
-        <div className="bg-white border border-[#cbd5e1] rounded-lg shadow-2xs shrink-0 overflow-hidden">
-          <div className="p-2 bg-[#f8fafc] border-b border-[#cbd5e1] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Shirt className="w-4 h-4 text-[#0284c7]" />
-              <h4 className="font-bold text-xs text-slate-800">
-                Spesifikasi Model Pakaian & Alokasi Kebutuhan Bahan
-              </h4>
-            </div>
-            <div className="text-[11px] text-slate-500 font-medium">
-              Target Deadline: <strong className="text-slate-800">{antrean.deadline}</strong>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-[#f8fafc] text-slate-500 text-[10px] font-extrabold uppercase border-b border-[#cbd5e1]">
-                  <th className="py-1.5 px-2 text-center w-10 border-r border-[#cbd5e1]">NO</th>
-                  <th className="py-1.5 px-2 border-r border-[#cbd5e1]">KODE SKU</th>
-                  <th className="py-1.5 px-2 border-r border-[#cbd5e1]">NAMA MODEL PRODUK</th>
-                  <th className="py-1.5 px-2 border-r border-[#cbd5e1]">KATEGORI & VARIAN</th>
-                  <th className="py-1.5 px-2 border-r border-[#cbd5e1]">BAHAN BAKU UTAMA</th>
-                  <th className="py-1.5 px-2 text-right border-r border-[#cbd5e1]">TARGET QTY</th>
-                  <th className="py-1.5 px-2 text-slate-600 text-[11px]">CATATAN KHUSUS</th>
-                </tr>
-              </thead>
-              <tbody className="font-medium text-slate-700">
-                <tr className="hover:bg-slate-50 transition-colors">
-                  <td className="py-1.5 px-2 text-center text-slate-400 font-semibold text-[11px] border-r border-[#cbd5e1]">
-                    1
-                  </td>
-                  <td className="py-1.5 px-2 border-r border-[#cbd5e1]">
-                    <span className="font-mono font-bold text-xs text-[#0284c7] bg-sky-50 px-1.5 py-0.2 rounded border border-sky-200 inline-block">
-                      {antrean.sku}
-                    </span>
-                  </td>
-                  <td className="py-1.5 px-2 font-bold text-[#0f172a] text-xs border-r border-[#cbd5e1]">
-                    {antrean.namaProduk || prod?.nama || '-'}
-                  </td>
-                  <td className="py-1.5 px-2 text-slate-700 border-r border-[#cbd5e1]">
-                    {(antrean.kategori || prod?.kategori || '-') + ' • ' + (antrean.varian || prod?.varian || 'Polos')}
-                  </td>
-                  <td className="py-1.5 px-2 font-mono font-semibold text-cyan-800 border-r border-[#cbd5e1]">
-                    {antrean.skuBahan || prod?.skuBahan || prod?.sku_bahan || '-'}
-                  </td>
-                  <td className="py-1.5 px-2 text-right font-mono font-extrabold text-xs text-[#059669] border-r border-[#cbd5e1]">
-                    {Number(antrean.qty).toLocaleString('id-ID')} Pcs
-                  </td>
-                  <td className="py-1.5 px-2 text-slate-600 text-[11px]">
-                    {antrean.catatan || '-'}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* 1.1 KEBUTUHAN BAHAN & AKSESORIS PRODUKSI (Kancing, Resleting, Kain, dll.) */}
-        <div className="bg-white border border-[#cbd5e1] rounded-lg shadow-2xs shrink-0 overflow-hidden">
-          <div className="p-2 bg-[#f8fafc] border-b border-[#cbd5e1] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#0284c7]" />
-              <h4 className="font-bold text-xs text-slate-800">
-                Kebutuhan Bahan & Aksesoris Produksi (Kancing, Resleting, Benang, dll.)
-              </h4>
-            </div>
-            <div className="text-[11px] font-bold text-[#0284c7] bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
-              {kebutuhanBahanList.length} Bahan Terdaftar
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            {kebutuhanBahanList.length === 0 ? (
-              <div className="p-3 text-center text-slate-400 text-xs">
-                Tidak ada rincian bahan/aksesoris khusus.
+      {/* 2. BODY CONTAINER MASTER-DETAIL */}
+      <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="max-w-[1440px] mx-auto w-full p-3 sm:p-4 space-y-3">
+          {/* STRIP KPI RINGKASAN ATAS (4 KARTU SEJAJAR) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Target Produksi
+                </span>
+                <span className="font-mono font-black text-lg text-[#0284c7] block leading-tight mt-0.5">
+                  {Number(antrean.qty || 0).toLocaleString('id-ID')} Pcs
+                </span>
+                <span className="text-[10.5px] text-slate-500 font-medium block mt-0.5 truncate">
+                  Deadline: <strong className="text-slate-700">{antrean.deadline || '-'}</strong>
+                </span>
               </div>
-            ) : (
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#f8fafc] text-slate-500 text-[10px] font-extrabold uppercase border-b border-[#cbd5e1]">
-                    <th className="py-1.5 px-2 text-center w-10 border-r border-[#cbd5e1]">NO</th>
-                    <th className="py-1.5 px-3 border-r border-[#cbd5e1]">NAMA BAHAN / AKSESORIS</th>
-                    <th className="py-1.5 px-3 text-center w-20 border-r border-[#cbd5e1]">QTY</th>
-                    <th className="py-1.5 px-3 w-24 border-r border-[#cbd5e1]">SATUAN</th>
-                    <th className="py-1.5 px-3 text-right w-28 border-r border-[#cbd5e1]">HARGA SATUAN</th>
-                    <th className="py-1.5 px-3 text-right w-28 border-r border-[#cbd5e1]">SUBTOTAL</th>
-                    <th className="py-1.5 px-3 text-slate-600 text-[11px]">CATATAN / SPEK</th>
-                  </tr>
-                </thead>
-                <tbody className="font-medium text-slate-700 divide-y divide-slate-100">
-                  {kebutuhanBahanList.map((item, idx) => {
-                    const q = Number(item.qty || 0);
-                    const h = Number(item.hargaSatuan || 0);
-                    const sub = q * h;
-                    return (
-                      <tr key={item.id || idx} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-1.5 px-2 text-center text-slate-400 font-semibold text-[11px] border-r border-[#cbd5e1]">
-                          {idx + 1}
-                        </td>
-                        <td className="py-1.5 px-3 font-bold text-slate-900 border-r border-[#cbd5e1]">
-                          {item.namaBahan || '-'}
-                        </td>
-                        <td className="py-1.5 px-3 text-center font-mono font-bold text-xs text-slate-800 border-r border-[#cbd5e1]">
-                          {q.toLocaleString('id-ID')}
-                        </td>
-                        <td className="py-1.5 px-3 border-r border-[#cbd5e1]">
-                          <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 font-semibold border border-slate-200 text-[11px]">
-                            {item.satuan || 'Pcs'}
-                          </span>
-                        </td>
-                        <td className="py-1.5 px-3 text-right font-mono font-semibold text-slate-700 border-r border-[#cbd5e1]">
-                          Rp {h.toLocaleString('id-ID')}
-                        </td>
-                        <td className="py-1.5 px-3 text-right font-mono font-bold text-xs text-[#0284c7] border-r border-[#cbd5e1] bg-sky-50/30">
-                          Rp {sub.toLocaleString('id-ID')}
-                        </td>
-                        <td className="py-1.5 px-3 text-slate-600 text-[11px]">
-                          {item.catatan || '-'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
+              <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 text-[#0284c7] flex items-center justify-center shrink-0">
+                <Shirt className="w-4.5 h-4.5" />
+              </div>
+            </div>
 
-          {/* RINGKASAN HPP OTOMATIS */}
-          <div className="p-2.5 bg-slate-900 text-white border-t border-[#cbd5e1]">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div className="bg-white/10 rounded p-2">
-                <span className="text-[9.5px] uppercase font-bold text-slate-300 block">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Total Biaya Bahan
                 </span>
-                <span className="font-mono font-bold text-sm text-sky-300 block mt-0.5">
+                <span className="font-mono font-black text-lg text-slate-800 block leading-tight mt-0.5">
                   Rp {hppShowData.totalBahan.toLocaleString('id-ID')}
                 </span>
-              </div>
-              <div className="bg-white/10 rounded p-2">
-                <span className="text-[9.5px] uppercase font-bold text-slate-300 block">
-                  Upah Borongan (Cut+Jht+Fin)
+                <span className="text-[10.5px] text-slate-500 font-medium block mt-0.5 truncate">
+                  {kebutuhanBahanList.length} item terdaftar
                 </span>
-                <span className="font-mono font-bold text-sm text-amber-300 block mt-0.5">
+              </div>
+              <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                <Boxes className="w-4.5 h-4.5" />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Upah Borongan
+                </span>
+                <span className="font-mono font-black text-lg text-amber-700 block leading-tight mt-0.5">
                   Rp {hppShowData.totalUpah.toLocaleString('id-ID')}
                 </span>
-              </div>
-              <div className="bg-white/10 rounded p-2">
-                <span className="text-[9.5px] uppercase font-bold text-slate-300 block">
-                  Total HPP Batch ({antrean.qty} Pcs)
-                </span>
-                <span className="font-mono font-bold text-sm text-white block mt-0.5">
-                  Rp {hppShowData.totalHpp.toLocaleString('id-ID')}
+                <span className="text-[10.5px] text-slate-500 font-medium block mt-0.5 truncate">
+                  Cutting + Jahit + Finishing
                 </span>
               </div>
-              <div className="bg-emerald-500/20 rounded p-2 border border-emerald-400">
-                <span className="text-[9.5px] uppercase font-black text-emerald-300 block">
-                  ★ HPP / PCS
+              <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                <Coins className="w-4.5 h-4.5" />
+              </div>
+            </div>
+
+            <div className="bg-white border border-emerald-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                  Estimasi HPP / Pcs
                 </span>
-                <span className="font-mono font-black text-base text-emerald-400 block mt-0.5">
+                <span className="font-mono font-black text-lg text-emerald-700 block leading-tight mt-0.5">
                   Rp {hppShowData.hppPerPcs.toLocaleString('id-ID')}
                 </span>
-              </div>
-            </div>
-            {hppShowData.hargaJual > 0 && (
-              <div className="mt-2 pt-1.5 border-t border-white/15 flex items-center justify-between text-xs flex-wrap gap-2 text-slate-300">
-                <span>Harga Jual: <strong className="text-white font-mono">Rp {hppShowData.hargaJual.toLocaleString('id-ID')}</strong></span>
-                <span className={`px-2 py-0.5 rounded font-mono font-bold text-xs ${hppShowData.profitPerPcs >= 0 ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}`}>
-                  Margin: {hppShowData.profitPerPcs >= 0 ? '+' : ''}Rp {hppShowData.profitPerPcs.toLocaleString('id-ID')} ({hppShowData.marginPersen}%)
+                <span className="text-[10.5px] text-slate-500 font-medium block mt-0.5 truncate">
+                  Batch: <strong className="font-mono text-slate-700">Rp {hppShowData.totalHpp.toLocaleString('id-ID')}</strong>
                 </span>
               </div>
-            )}
+              <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4.5 h-4.5" />
+              </div>
+            </div>
+          </div>
+
+          {/* GRID UTAMA 2 KOLOM: KIRI IDENTITAS & PRODUK (4 KOL), KANAN PROGRES & BAHAN (8 KOL) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            {/* KOLOM KIRI: INFORMASI ANTREAN & SPESIFIKASI PRODUK */}
+            <div className="lg:col-span-4 space-y-3">
+              {/* KARTU 1: INFORMASI ANTREAN & SPK */}
+              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ReceiptText className="w-4 h-4 text-[#0284c7] shrink-0" />
+                    <h4 className="font-bold text-xs text-slate-800 truncate">
+                      Informasi Antrean &amp; SPK
+                    </h4>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${getStatusBadgeClass(
+                      antrean.status
+                    )}`}
+                  >
+                    {displayStatus}
+                  </span>
+                </div>
+
+                <div className="px-3.5 py-1 divide-y divide-slate-100">
+                  <InfoRow
+                    label="No. Antrian"
+                    value={
+                      <span className="font-mono font-bold text-[#0284c7] bg-[#eff6ff] px-2 py-0.5 rounded border border-[#bfdbfe] inline-block">
+                        {antrean.noAntrian}
+                      </span>
+                    }
+                  />
+                  <InfoRow
+                    label="Status Tahapan"
+                    value={
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-[10.5px] font-extrabold border ${getStatusBadgeClass(
+                          antrean.status
+                        )}`}
+                      >
+                        {displayStatus}
+                      </span>
+                    }
+                  />
+                  <InfoRow
+                    label="Prioritas"
+                    value={
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-extrabold border ${
+                          isUrgent
+                            ? 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
+                            : 'bg-[#eff6ff] text-[#1d4ed8] border-[#bfdbfe]'
+                        }`}
+                      >
+                        {antrean.prioritas || 'Normal'}
+                      </span>
+                    }
+                  />
+                  <InfoRow
+                    label="Tanggal Masuk"
+                    mono
+                    value={
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-slate-400" />
+                        <span>{antrean.tglMasuk || '-'}</span>
+                      </span>
+                    }
+                  />
+                  <InfoRow
+                    label="Target Deadline"
+                    mono
+                    value={antrean.deadline || '-'}
+                  />
+                  <InfoRow
+                    label="Sumber Permintaan"
+                    value={antrean.sumberPermintaan || '-'}
+                  />
+                  <InfoRow
+                    label="No. Referensi / PO"
+                    value={
+                      <span className="font-mono font-semibold text-slate-800 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 inline-block">
+                        {antrean.noReff || '-'}
+                      </span>
+                    }
+                  />
+                  <InfoRow
+                    label="Catatan Khusus"
+                    value={antrean.catatan || '-'}
+                  />
+                </div>
+              </div>
+
+              {/* KARTU 2: SPESIFIKASI MODEL PRODUK */}
+              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Shirt className="w-4 h-4 text-[#0284c7] shrink-0" />
+                    <h4 className="font-bold text-xs text-slate-800 truncate">
+                      Spesifikasi Model Produk
+                    </h4>
+                  </div>
+                  <span className="font-mono font-bold text-[10.5px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
+                    {Number(antrean.qty || 0).toLocaleString('id-ID')} Pcs
+                  </span>
+                </div>
+
+                {productImage && (
+                  <div className="px-3.5 pt-3 pb-2 border-b border-slate-100 flex items-center gap-3 bg-slate-50/60">
+                    <img
+                      src={productImage}
+                      alt={displayName}
+                      className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-xs text-slate-900 truncate">
+                        {displayName}
+                      </div>
+                      <div className="font-mono text-[10.5px] font-bold text-[#0284c7] truncate mt-0.5">
+                        {antrean.sku}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="px-3.5 py-1 divide-y divide-slate-100">
+                  <InfoRow
+                    label="Kode SKU"
+                    value={
+                      <span className="font-mono font-bold text-[#0284c7] bg-sky-50 px-2 py-0.5 rounded border border-sky-200 inline-block">
+                        {antrean.sku}
+                      </span>
+                    }
+                  />
+                  <InfoRow label="Nama Model Produk" value={displayName} />
+                  <InfoRow label="Kategori" value={displayCategory} />
+                  <InfoRow
+                    label="Varian / Ukuran"
+                    value={
+                      displayUkuran
+                        ? `${displayVarian} • ${displayUkuran}`
+                        : displayVarian
+                    }
+                  />
+                  <InfoRow
+                    label="Bahan Baku Utama"
+                    mono
+                    value={
+                      <span className="text-cyan-800">{displayBahanUtama}</span>
+                    }
+                  />
+                  <InfoRow
+                    label="Target Kuantitas"
+                    mono
+                    value={
+                      <span className="text-[#059669] font-extrabold">
+                        {Number(antrean.qty || 0).toLocaleString('id-ID')} Pcs
+                      </span>
+                    }
+                  />
+                  {hppShowData.hargaJual > 0 && (
+                    <>
+                      <InfoRow
+                        label="Harga Jual"
+                        mono
+                        value={`Rp ${hppShowData.hargaJual.toLocaleString('id-ID')}`}
+                      />
+                      <InfoRow
+                        label="Estimasi Margin"
+                        value={
+                          <span
+                            className={`px-2 py-0.5 rounded font-mono font-bold text-[10.5px] ${
+                              hppShowData.profitPerPcs >= 0
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border border-rose-200'
+                            }`}
+                          >
+                            {hppShowData.profitPerPcs >= 0 ? '+' : ''}Rp{' '}
+                            {hppShowData.profitPerPcs.toLocaleString('id-ID')} (
+                            {hppShowData.marginPersen}%)
+                          </span>
+                        }
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* KOLOM KANAN: ALUR PROGRES TAHAPAN + BAHAN & RINCIAN BIAYA */}
+            <div className="lg:col-span-8 space-y-3">
+              {/* KARTU 3: ALUR & PROGRES TAHAPAN PRODUKSI */}
+              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#0284c7]" />
+                    <h4 className="font-bold text-xs text-slate-800">
+                      Alur &amp; Progres Tahapan Produksi
+                    </h4>
+                  </div>
+
+                  {/* Stepper Ringkas */}
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {pipelineSteps.map((step, idx) => (
+                      <React.Fragment key={step.key}>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            step.done
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : step.active
+                              ? 'bg-sky-50 text-[#0284c7] border-sky-300'
+                              : 'bg-slate-50 text-slate-400 border-slate-200'
+                          }`}
+                        >
+                          {step.done ? '✓ ' : ''}
+                          {step.label}
+                        </span>
+                        {idx < pipelineSteps.length - 1 && (
+                          <span className="text-slate-300 text-[10px]">›</span>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+
+                {visibleCardsCount > 0 && (
+                  <div className="p-3 space-y-2.5">
+                    {/* TAHAP 2: CUTTING */}
+                    {showCutting && (
+                      <div className="border border-slate-200 rounded-lg overflow-hidden">
+                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <Scissors className="w-3.5 h-3.5 text-[#0284c7]" />
+                            Tahap 2: Potong / Cutting
+                          </span>
+                          {antrean.tglSerahCutting ? (
+                            <span className="px-2 py-0.5 rounded-full bg-blue-100 text-[#0284c7] text-[10px] font-extrabold border border-blue-200">
+                              Sudah Diserahkan
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold border border-amber-200">
+                              Menunggu Penyerahan
+                            </span>
+                          )}
+                        </div>
+
+                        {antrean.tglSerahCutting ? (
+                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                            <StageField label="Tgl Serah" value={antrean.tglSerahCutting} mono />
+                            <StageField
+                              label="Tim Potong"
+                              value={antrean.timCutting || 'Tim Cutting'}
+                              valueClass="text-[#0284c7]"
+                            />
+                            <StageField
+                              label="Tarif / Pcs"
+                              value={`Rp ${(Number(antrean.tarifCutting) || 1500).toLocaleString('id-ID')}`}
+                              mono
+                            />
+                            <StageField
+                              label="Total Biaya"
+                              value={`Rp ${(Number(antrean.totalBiayaCutting) || ((antrean.qty || 0) * (antrean.tarifCutting || 1500))).toLocaleString('id-ID')}`}
+                              mono
+                              valueClass="text-[#059669]"
+                            />
+                            {antrean.catatanCutting && (
+                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                                <strong>Catatan:</strong> {antrean.catatanCutting}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-amber-50/60 text-xs gap-2">
+                            <div className="text-amber-800 text-[11px]">
+                              Status: <strong>Antrean Baru</strong>. Siap dialokasikan ke Tim Potong.
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onSerahCutting) onSerahCutting(antrean);
+                              }}
+                              className="px-3 py-1 bg-[#1e40af] hover:bg-[#1d4ed8] text-white font-bold text-[11px] rounded-md flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                            >
+                              <Scissors className="w-3 h-3" />
+                              <span>Serahkan ke Cutting</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAHAP 3: JAHIT */}
+                    {showJahit && (
+                      <div className="border border-slate-200 rounded-lg overflow-hidden">
+                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <SewingMachineIcon className="w-3.5 h-3.5 text-[#4f46e5]" />
+                            Tahap 3: Perakitan / Jahit
+                          </span>
+                          {antrean.tglSerahJahit ? (
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-[#4338ca] text-[10px] font-extrabold border border-indigo-200">
+                              Sudah Diserahkan
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold border border-amber-200">
+                              Menunggu Penyerahan
+                            </span>
+                          )}
+                        </div>
+
+                        {antrean.tglSerahJahit ? (
+                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                            <StageField label="Tgl Serah" value={antrean.tglSerahJahit} mono />
+                            <StageField
+                              label="Tim Jahit"
+                              value={antrean.timJahit || 'Tim Jahit'}
+                              valueClass="text-[#4338ca]"
+                            />
+                            <StageField
+                              label="Tarif / Pcs"
+                              value={`Rp ${(Number(antrean.tarifJahit) || 3500).toLocaleString('id-ID')}`}
+                              mono
+                            />
+                            <StageField
+                              label="Total Biaya"
+                              value={`Rp ${(Number(antrean.totalBiayaJahit) || ((antrean.qty || 0) * (antrean.tarifJahit || 3500))).toLocaleString('id-ID')}`}
+                              mono
+                              valueClass="text-[#059669]"
+                            />
+                            {antrean.catatanJahit && (
+                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                                <strong>Catatan:</strong> {antrean.catatanJahit}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
+                            <div className="text-slate-600 text-[11px]">
+                              Cutting berjalan/selesai. Siap perakitan Sewing.
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onSerahJahit) onSerahJahit(antrean);
+                              }}
+                              className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-md flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                            >
+                              <SewingMachineIcon className="w-3 h-3" />
+                              <span>Serahkan ke Jahit</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAHAP 4: QC */}
+                    {showQc && (
+                      <div className="border border-slate-200 rounded-lg overflow-hidden">
+                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+                            Tahap 4: Quality Control (QC)
+                          </span>
+                          {antrean.tglSerahQc ? (
+                            <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-extrabold border border-teal-200">
+                              Dalam Pengecekan
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold border border-amber-200">
+                              Menunggu Penyerahan
+                            </span>
+                          )}
+                        </div>
+
+                        {antrean.tglSerahQc ? (
+                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                            <StageField label="Tgl Masuk QC" value={antrean.tglSerahQc} mono />
+                            <StageField
+                              label="Tim / Petugas"
+                              value={antrean.timQc || 'Tim QC'}
+                              valueClass="text-teal-700"
+                            />
+                            <StageField
+                              label="Status Cek"
+                              value={antrean.statusQc || 'Pemeriksaan'}
+                              valueClass="text-amber-700"
+                            />
+                            <StageField
+                              label="Target QC"
+                              value={`${Number(antrean.qty || 0).toLocaleString('id-ID')} Pcs`}
+                              mono
+                              valueClass="text-[#0284c7]"
+                            />
+                            <StageField
+                              label="Tarif QC"
+                              value={`Rp ${(Number(antrean.tarifQc) || 500).toLocaleString('id-ID')}`}
+                              mono
+                            />
+                            <StageField
+                              label="Total Upah QC"
+                              value={`Rp ${(Number(antrean.totalBiayaQc) || ((antrean.qty || 0) * (antrean.tarifQc || 500))).toLocaleString('id-ID')}`}
+                              mono
+                              valueClass="text-[#0f766e]"
+                            />
+                            {antrean.catatanQc && (
+                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                                <strong>Catatan:</strong> {antrean.catatanQc}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
+                            <div className="text-slate-600 text-[11px]">
+                              Jahit berjalan/selesai. Siap dialokasikan ke QC.
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onSerahQc) onSerahQc(antrean);
+                              }}
+                              className="px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] rounded-md flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                            >
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>Serahkan ke QC</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAHAP 5: FINISHING & PACKING */}
+                    {showFinishing && (
+                      <div className="border border-slate-200 rounded-lg overflow-hidden">
+                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                            <PackageCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            Tahap 5: Finishing &amp; Packing
+                          </span>
+                          {antrean.tglSerahFinishing ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold border border-emerald-200">
+                              Dalam Finishing
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold border border-amber-200">
+                              Menunggu Penyerahan
+                            </span>
+                          )}
+                        </div>
+
+                        {antrean.tglSerahFinishing ? (
+                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                            <StageField label="Tgl Masuk" value={antrean.tglSerahFinishing} mono />
+                            <StageField
+                              label="Tim Finishing"
+                              value={antrean.timFinishing || 'Tim Finishing'}
+                              valueClass="text-emerald-700"
+                            />
+                            <StageField
+                              label="Lolos QC"
+                              value={`✓ ${Number(antrean.qtyPassQc || antrean.qty || 0).toLocaleString('id-ID')} Pcs`}
+                              mono
+                              valueClass="text-emerald-700"
+                            />
+                            <StageField
+                              label="Reject QC"
+                              value={
+                                Number(antrean.qtyRejectQc) > 0
+                                  ? `${Number(antrean.qtyRejectQc).toLocaleString('id-ID')} Pcs`
+                                  : '0 Pcs'
+                              }
+                              mono
+                              valueClass={
+                                Number(antrean.qtyRejectQc) > 0
+                                  ? 'text-rose-600'
+                                  : 'text-slate-500'
+                              }
+                            />
+                            <StageField
+                              label="Tarif Finishing"
+                              value={`Rp ${(Number(antrean.tarifFinishing) || 1000).toLocaleString('id-ID')}`}
+                              mono
+                            />
+                            <StageField
+                              label="Total Upah"
+                              value={`Rp ${(Number(antrean.totalBiayaFinishing) || ((Number(antrean.qtyPassQc) || antrean.qty || 0) * (antrean.tarifFinishing || 1000))).toLocaleString('id-ID')}`}
+                              mono
+                              valueClass="text-[#047857]"
+                            />
+                            {antrean.catatanRejectQc && (
+                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-rose-700 text-[11px]">
+                                <strong>Reject:</strong> {antrean.catatanRejectQc}
+                              </div>
+                            )}
+                            {antrean.catatanFinishing && (
+                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                                <strong>Catatan:</strong> {antrean.catatanFinishing}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
+                            <div className="text-slate-600 text-[11px]">
+                              Dalam inspeksi QC. Siap verifikasi jumlah &amp; ke Finishing.
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onSerahFinishing) onSerahFinishing(antrean);
+                              }}
+                              className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-md flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                            >
+                              <PackageCheck className="w-3 h-3" />
+                              <span>Cek QC &amp; Serahkan</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAHAP 6: HISTORI PENYERAHAN GUDANG JADI */}
+                    {showGudangJadi && (
+                      <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-lg overflow-hidden">
+                        <div className="px-3 py-2 border-b border-emerald-200 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                            <Warehouse className="w-3.5 h-3.5 text-emerald-600" />
+                            Tahap 6: Serah Terima Gudang Jadi
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-200/80 text-emerald-800 text-[10px] font-extrabold border border-emerald-300">
+                            {displayStatus}
+                          </span>
+                        </div>
+
+                        <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                          <StageField
+                            label="Tgl Diserahkan"
+                            value={antrean.tglSerahGudang || '-'}
+                            mono
+                          />
+                          <StageField
+                            label="Diserahkan Oleh"
+                            value={antrean.timFinishing || 'Tim Finishing'}
+                            valueClass="text-emerald-700"
+                          />
+                          <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-emerald-200/70 flex items-center justify-between text-xs">
+                            <span className="text-slate-600 font-medium">Status Gudang</span>
+                            <span className="font-bold text-emerald-800">
+                              Tersimpan di Mutasi Gudang Jadi
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* KARTU 4: BAHAN BAKU & RINCIAN BIAYA (TABBED) */}
+              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Layers className="w-4 h-4 text-[#0284c7] shrink-0" />
+                    <h4 className="font-bold text-xs text-slate-800 truncate">
+                      Bahan Baku &amp; Rincian Biaya
+                    </h4>
+                  </div>
+
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setActiveCostTab('bahan')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-all ${
+                        activeCostTab === 'bahan'
+                          ? 'bg-white text-[#0284c7] shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Bahan &amp; Aksesoris ({kebutuhanBahanList.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveCostTab('hpp')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-all ${
+                        activeCostTab === 'hpp'
+                          ? 'bg-white text-[#0284c7] shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Rincian HPP &amp; Upah
+                    </button>
+                  </div>
+                </div>
+
+                {activeCostTab === 'bahan' ? (
+                  <div className="overflow-x-auto">
+                    {kebutuhanBahanList.length === 0 ? (
+                      <div className="p-6 text-center text-slate-400 text-xs">
+                        Tidak ada rincian bahan/aksesoris khusus yang terdaftar untuk SPK ini.
+                      </div>
+                    ) : (
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-[#f8fafc] text-slate-500 text-[10px] font-extrabold uppercase border-b border-slate-200">
+                            <th className="py-2 px-2.5 text-center w-10 border-r border-slate-200">
+                              NO
+                            </th>
+                            <th className="py-2 px-3 border-r border-slate-200">
+                              NAMA BAHAN / AKSESORIS
+                            </th>
+                            <th className="py-2 px-3 text-center w-20 border-r border-slate-200">
+                              QTY
+                            </th>
+                            <th className="py-2 px-3 w-24 border-r border-slate-200">SATUAN</th>
+                            <th className="py-2 px-3 text-right w-28 border-r border-slate-200">
+                              HARGA SATUAN
+                            </th>
+                            <th className="py-2 px-3 text-right w-32 border-r border-slate-200">
+                              SUBTOTAL
+                            </th>
+                            <th className="py-2 px-3 text-slate-600">CATATAN / SPEK</th>
+                          </tr>
+                        </thead>
+                        <tbody className="font-medium text-slate-700 divide-y divide-slate-100">
+                          {kebutuhanBahanList.map((item, idx) => {
+                            const q = Number(item.qty || 0);
+                            const h = Number(item.hargaSatuan || 0);
+                            const sub = q * h;
+                            return (
+                              <tr key={item.id || idx} className="hover:bg-slate-50 transition-colors">
+                                <td className="py-2 px-2.5 text-center text-slate-400 font-semibold text-[11px] border-r border-slate-200">
+                                  {idx + 1}
+                                </td>
+                                <td className="py-2 px-3 font-bold text-slate-900 border-r border-slate-200">
+                                  {item.namaBahan || '-'}
+                                </td>
+                                <td className="py-2 px-3 text-center font-mono font-bold text-xs text-slate-800 border-r border-slate-200">
+                                  {q.toLocaleString('id-ID')}
+                                </td>
+                                <td className="py-2 px-3 border-r border-slate-200">
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold border border-slate-200 text-[11px]">
+                                    {item.satuan || 'Pcs'}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono font-semibold text-slate-700 border-r border-slate-200">
+                                  Rp {h.toLocaleString('id-ID')}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono font-bold text-xs text-[#0284c7] border-r border-slate-200 bg-sky-50/30">
+                                  Rp {sub.toLocaleString('id-ID')}
+                                </td>
+                                <td className="py-2 px-3 text-slate-600 text-[11px]">
+                                  {item.catatan || '-'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot>
+                          <tr className="bg-slate-50 border-t border-slate-200 font-bold text-xs">
+                            <td colSpan={2} className="py-2 px-3 text-right text-slate-600 border-r border-slate-200">
+                              Total Alokasi ({kebutuhanBahanList.length} Item)
+                            </td>
+                            <td className="py-2 px-3 text-center font-mono text-slate-800 border-r border-slate-200">
+                              {totalBahanQty.toLocaleString('id-ID')}
+                            </td>
+                            <td colSpan={2} className="py-2 px-3 text-right text-slate-500 border-r border-slate-200">
+                              Total Biaya Bahan
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-[#0284c7] border-r border-slate-200">
+                              Rp {hppShowData.totalBahan.toLocaleString('id-ID')}
+                            </td>
+                            <td className="py-2 px-3"></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-0.5">
+                    <StageField
+                      label="Biaya Bahan Baku"
+                      value={`Rp ${hppShowData.totalBahan.toLocaleString('id-ID')}`}
+                      mono
+                      valueClass="text-[#0284c7]"
+                    />
+                    <StageField
+                      label="Upah Cutting"
+                      value={`Rp ${hppShowData.biayaCut.toLocaleString('id-ID')}`}
+                      mono
+                    />
+                    <StageField
+                      label="Upah Jahit"
+                      value={`Rp ${hppShowData.biayaJht.toLocaleString('id-ID')}`}
+                      mono
+                    />
+                    <StageField
+                      label="Upah Finishing"
+                      value={`Rp ${hppShowData.biayaFin.toLocaleString('id-ID')}`}
+                      mono
+                    />
+                    <StageField
+                      label="Total Upah Borongan"
+                      value={`Rp ${hppShowData.totalUpah.toLocaleString('id-ID')}`}
+                      mono
+                      valueClass="text-amber-700"
+                    />
+                    <StageField
+                      label={`Total HPP Batch (${antrean.qty} Pcs)`}
+                      value={`Rp ${hppShowData.totalHpp.toLocaleString('id-ID')}`}
+                      mono
+                      valueClass="text-slate-900"
+                    />
+                    <StageField
+                      label="HPP / Pcs"
+                      value={`Rp ${hppShowData.hppPerPcs.toLocaleString('id-ID')}`}
+                      mono
+                      valueClass="text-emerald-700"
+                    />
+                    {hppShowData.hargaJual > 0 && (
+                      <>
+                        <StageField
+                          label="Harga Jual"
+                          value={`Rp ${hppShowData.hargaJual.toLocaleString('id-ID')}`}
+                          mono
+                        />
+                        <StageField
+                          label="Margin / Pcs"
+                          value={`${hppShowData.profitPerPcs >= 0 ? '+' : ''}Rp ${hppShowData.profitPerPcs.toLocaleString('id-ID')} (${hppShowData.marginPersen}%)`}
+                          mono
+                          valueClass={
+                            hppShowData.profitPerPcs >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                          }
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
-
-        {/* 2. INFO HEADER CARD NO ANTREAN DLL (DI BAWAHNYA) */}
-        <div className="bg-white border border-[#cbd5e1] rounded-lg p-2.5 shadow-2xs shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-            <div>
-              <div className="text-[9.5px] uppercase font-bold text-slate-400">No Antrian</div>
-              <div className="font-mono font-bold text-xs text-[#0284c7] mt-0.5 bg-[#eff6ff] px-2 py-0.5 rounded border border-[#bfdbfe] inline-block">
-                {antrean.noAntrian}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[9.5px] uppercase font-bold text-slate-400">Tgl Masuk</div>
-              <div className="font-mono text-xs font-semibold text-slate-800 mt-0.5 flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-slate-400" />
-                <span>{antrean.tglMasuk}</span>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[9.5px] uppercase font-bold text-slate-400">Sumber Permintaan</div>
-              <div className="font-semibold text-slate-800 mt-0.5 truncate">
-                {antrean.sumberPermintaan}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[9.5px] uppercase font-bold text-slate-400">No Referensi / PO</div>
-              <div className="font-mono text-xs font-semibold text-slate-800 mt-0.5 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 inline-block">
-                {antrean.noReff || '-'}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[9.5px] uppercase font-bold text-slate-400">Prioritas</div>
-              <div className="mt-0.5">
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold border ${
-                    isUrgent
-                      ? 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
-                      : 'bg-[#eff6ff] text-[#1d4ed8] border-[#bfdbfe]'
-                  }`}
-                >
-                  {antrean.prioritas}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[9.5px] uppercase font-bold text-slate-400">Status Tahapan</div>
-              <div className="mt-0.5">
-                <span
-                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-extrabold border ${
-                    antrean.status === 'Menunggu Cutting'
-                      ? 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]'
-                      : antrean.status === 'Proses Cutting' || antrean.status === 'Sedang Diproses'
-                      ? 'bg-[#eff6ff] text-[#0284c7] border-[#bae6fd]'
-                      : antrean.status === 'Proses Jahit'
-                      ? 'bg-[#eef2ff] text-[#4338ca] border-[#c7d2fe]'
-                      : antrean.status === 'Proses QC'
-                      ? 'bg-[#f0fdfa] text-[#0f766e] border-[#99f6e4]'
-                      : antrean.status === 'Proses Finishing'
-                      ? 'bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]'
-                      : antrean.status === 'Selesai' || antrean.status === 'Menunggu Penerimaan Gudang'
-                      ? 'bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]'
-                      : 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
-                  }`}
-                >
-                  {antrean.status === 'Sedang Diproses' ? 'Proses Cutting' : antrean.status === 'Menunggu Penerimaan Gudang' ? 'Selesai' : antrean.status}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* GRID TAHAPAN PROSES AKTIF & SUDAH DISERAHKAN (TAHAP BELUM DISERAHKAN DI-HIDDEN) */}
-        {visibleCardsCount > 0 && (
-          <div className={`grid gap-2 ${visibleCardsCount === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
-            {/* TAHAP 2: CUTTING */}
-            {showCutting && (
-              <div className="bg-white border border-[#cbd5e1] rounded-lg p-2.5 shadow-2xs space-y-2 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                    <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <Scissors className="w-3.5 h-3.5 text-[#0284c7]" />
-                      Tahap 2: Potong / Cutting
-                    </span>
-                    {antrean.tglSerahCutting ? (
-                      <span className="px-2 py-0.2 rounded-full bg-blue-100 text-[#0284c7] text-[9.5px] font-extrabold border border-blue-200">
-                        Sudah Diserahkan
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold border border-amber-200">
-                        Menunggu Penyerahan
-                      </span>
-                    )}
-                  </div>
-
-                  {antrean.tglSerahCutting ? (
-                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-[#f8fafc] p-2 rounded-lg border border-slate-200">
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tgl Serah</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">{antrean.tglSerahCutting}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tim Potong</span>
-                        <span className="font-bold text-[#0284c7] block text-[11px] mt-0.5 truncate">{antrean.timCutting || 'Tim Cutting'}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tarif/Pcs</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">
-                          Rp {(Number(antrean.tarifCutting) || 1500).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Total Biaya</span>
-                        <span className="font-mono font-extrabold text-[#059669] text-xs block mt-0.5">
-                          Rp {(Number(antrean.totalBiayaCutting) || ((antrean.qty || 0) * (antrean.tarifCutting || 1500))).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      {antrean.catatanCutting && (
-                        <div className="col-span-2 sm:col-span-4 pt-1 border-t border-slate-200 text-slate-600 text-[10.5px]">
-                          <strong>Catatan:</strong> {antrean.catatanCutting}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between p-2 bg-amber-50/70 border border-amber-200/80 rounded-lg text-xs gap-2">
-                      <div className="text-amber-800 text-[11px]">
-                        Status: <strong>Antrean Baru</strong>. Siap dialokasikan ke Tim Potong.
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onSerahCutting) onSerahCutting(antrean);
-                        }}
-                        className="px-2.5 py-1 bg-[#1e40af] hover:bg-[#1d4ed8] text-white font-bold text-[11px] rounded flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
-                      >
-                        <Scissors className="w-3 h-3" />
-                        <span>Serahkan ke Cutting</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* TAHAP 3: JAHIT */}
-            {showJahit && (
-              <div className="bg-white border border-[#cbd5e1] rounded-lg p-2.5 shadow-2xs space-y-2 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                    <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <SewingMachineIcon className="w-3.5 h-3.5 text-[#4f46e5]" />
-                      Tahap 3: Perakitan / Jahit
-                    </span>
-                    {antrean.tglSerahJahit ? (
-                      <span className="px-2 py-0.2 rounded-full bg-indigo-100 text-[#4338ca] text-[9.5px] font-extrabold border border-indigo-200">
-                        Sudah Diserahkan
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold border border-amber-200">
-                        Menunggu Penyerahan
-                      </span>
-                    )}
-                  </div>
-
-                  {antrean.tglSerahJahit ? (
-                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-[#f8fafc] p-2 rounded-lg border border-slate-200">
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tgl Serah</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">{antrean.tglSerahJahit}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tim Jahit</span>
-                        <span className="font-bold text-[#4338ca] block text-[11px] mt-0.5 truncate">{antrean.timJahit || 'Tim Jahit'}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tarif/Pcs</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">
-                          Rp {(Number(antrean.tarifJahit) || 3500).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Total Biaya</span>
-                        <span className="font-mono font-extrabold text-[#059669] text-xs block mt-0.5">
-                          Rp {(Number(antrean.totalBiayaJahit) || ((antrean.qty || 0) * (antrean.tarifJahit || 3500))).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      {antrean.catatanJahit && (
-                        <div className="col-span-2 sm:col-span-4 pt-1 border-t border-slate-200 text-slate-600 text-[10.5px]">
-                          <strong>Catatan:</strong> {antrean.catatanJahit}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs gap-2">
-                      <div className="text-slate-600 text-[11px]">
-                        Cutting berjalan/selesai. Siap perakitan Sewing.
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onSerahJahit) onSerahJahit(antrean);
-                        }}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
-                      >
-                        <SewingMachineIcon className="w-3 h-3" />
-                        <span>Serahkan ke Jahit</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* TAHAP 4: QC */}
-            {showQc && (
-              <div className="bg-white border border-[#cbd5e1] rounded-lg p-2.5 shadow-2xs space-y-2 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                    <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
-                      Tahap 4: Quality Control (QC)
-                    </span>
-                    {antrean.tglSerahQc ? (
-                      <span className="px-2 py-0.2 rounded-full bg-teal-100 text-teal-800 text-[9.5px] font-extrabold border border-teal-200">
-                        Dalam Pengecekan
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold border border-amber-200">
-                        Menunggu Penyerahan
-                      </span>
-                    )}
-                  </div>
-
-                  {antrean.tglSerahQc ? (
-                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs bg-[#f8fafc] p-2 rounded-lg border border-slate-200">
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tgl Masuk QC</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">{antrean.tglSerahQc}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tim / Petugas</span>
-                        <span className="font-bold text-teal-700 block text-[11px] mt-0.5 truncate">{antrean.timQc || 'Tim QC'}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Status Cek</span>
-                        <span className="font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200 inline-block text-[10.5px] mt-0.5">
-                          {antrean.statusQc || 'Pemeriksaan'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Target QC</span>
-                        <span className="font-mono font-extrabold text-[#0284c7] text-xs block mt-0.5">
-                          {Number(antrean.qty).toLocaleString('id-ID')} Pcs
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tarif QC</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">
-                          Rp {(Number(antrean.tarifQc) || 500).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Total Upah QC</span>
-                        <span className="font-mono font-extrabold text-[#0f766e] text-xs block mt-0.5">
-                          Rp {(Number(antrean.totalBiayaQc) || ((antrean.qty || 0) * (antrean.tarifQc || 500))).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      {antrean.catatanQc && (
-                        <div className="col-span-2 sm:col-span-6 pt-1 border-t border-slate-200 text-slate-600 text-[10.5px]">
-                          <strong>Catatan:</strong> {antrean.catatanQc}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs gap-2">
-                      <div className="text-slate-600 text-[11px]">
-                        Jahit berjalan/selesai. Siap dialokasikan ke QC.
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onSerahQc) onSerahQc(antrean);
-                        }}
-                        className="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] rounded flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
-                      >
-                        <ShieldCheck className="w-3 h-3" />
-                        <span>Serahkan ke QC</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* TAHAP 5: FINISHING & PACKING */}
-            {showFinishing && (
-              <div className="bg-white border border-[#cbd5e1] rounded-lg p-2.5 shadow-2xs space-y-2 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                    <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <PackageCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      Tahap 5: Finishing & Packing
-                    </span>
-                    {antrean.tglSerahFinishing ? (
-                      <span className="px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 text-[9.5px] font-extrabold border border-emerald-200">
-                        Dalam Finishing
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold border border-amber-200">
-                        Menunggu Penyerahan
-                      </span>
-                    )}
-                  </div>
-
-                  {antrean.tglSerahFinishing ? (
-                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs bg-[#f8fafc] p-2 rounded-lg border border-slate-200">
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tgl Masuk</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">{antrean.tglSerahFinishing}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tim Finishing</span>
-                        <span className="font-bold text-emerald-700 block text-[11px] mt-0.5 truncate">{antrean.timFinishing || 'Tim Finishing'}</span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Lolos QC</span>
-                        <span className="font-mono font-extrabold text-emerald-700 text-xs block mt-0.5">
-                          ✅ {Number(antrean.qtyPassQc || (antrean.qty || 0)).toLocaleString('id-ID')} Pcs
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Reject QC</span>
-                        <span className={`font-mono font-extrabold text-xs block mt-0.5 ${Number(antrean.qtyRejectQc) > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
-                          {Number(antrean.qtyRejectQc) > 0 ? `❌ ${Number(antrean.qtyRejectQc).toLocaleString('id-ID')} Pcs` : '0 Pcs'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Tarif Finishing</span>
-                        <span className="font-mono font-bold text-slate-800 block text-[11px] mt-0.5">
-                          Rp {(Number(antrean.tarifFinishing) || 1000).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9.5px] uppercase font-bold text-slate-400 block">Total Upah</span>
-                        <span className="font-mono font-extrabold text-[#047857] text-xs block mt-0.5">
-                          Rp {(Number(antrean.totalBiayaFinishing) || ((Number(antrean.qtyPassQc) || antrean.qty || 0) * (antrean.tarifFinishing || 1000))).toLocaleString('id-ID')}
-                        </span>
-                      </div>
-                      {antrean.catatanRejectQc && (
-                        <div className="col-span-2 sm:col-span-6 pt-1 border-t border-slate-200 text-rose-700 text-[10.5px]">
-                          <strong>Reject:</strong> {antrean.catatanRejectQc}
-                        </div>
-                      )}
-                      {antrean.catatanFinishing && (
-                        <div className="col-span-2 sm:col-span-6 pt-1 border-t border-slate-200 text-slate-600 text-[10.5px]">
-                          <strong>Catatan:</strong> {antrean.catatanFinishing}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs gap-2">
-                      <div className="text-slate-600 text-[11px]">
-                        Dalam inspeksi QC. Siap verifikasi jumlah & ke Finishing.
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onSerahFinishing) onSerahFinishing(antrean);
-                        }}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
-                      >
-                        <PackageCheck className="w-3 h-3" />
-                        <span>Cek QC & Serahkan</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAHAP 6: HISTORI PENYERAHAN GUDANG JADI (JIKA SELESAI) */}
-        {showGudangJadi && (
-          <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-lg p-2.5 shadow-2xs space-y-1.5 shrink-0">
-            <div className="flex items-center justify-between border-b border-emerald-200 pb-1">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-                <Warehouse className="w-3.5 h-3.5 text-emerald-600" />
-                Tahap 6: Serah Terima Gudang Jadi (Selesai Produksi)
-              </span>
-              <span className="px-2 py-0.2 rounded-full bg-emerald-200/80 text-emerald-800 text-[9.5px] font-extrabold border border-emerald-300">
-                Selesai Produksi
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <div>
-                <span className="text-[9.5px] uppercase font-bold text-slate-500 block">Tgl Diserahkan</span>
-                <span className="font-mono font-bold text-slate-800 block mt-0.5">{antrean.tglSerahGudang || '-'}</span>
-              </div>
-              <div>
-                <span className="text-[9.5px] uppercase font-bold text-slate-500 block">Diserahkan Oleh</span>
-                <span className="font-bold text-emerald-700 block mt-0.5">{antrean.timFinishing || 'Tim Finishing'}</span>
-              </div>
-              <div>
-                <span className="text-[9.5px] uppercase font-bold text-slate-500 block">Status Gudang</span>
-                <span className="font-bold text-emerald-800 block mt-0.5">
-                  Tersimpan di Mutasi Gudang Jadi
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
       </div>
 
       {/* 3. BOTTOM BAR */}
-      <div className="bg-white border-t border-[#cbd5e1] px-3 py-1.5 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-md shrink-0">
+      <div className="bg-white border-t border-[#cbd5e1] px-3 sm:px-4 py-1.5 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-md shrink-0">
         <div className="flex items-center gap-3 text-xs">
           <div className="text-slate-500 font-medium">
             No Antrean: <span className="font-mono font-bold text-slate-800">{antrean.noAntrian}</span>
           </div>
           <span className="text-slate-300 hidden sm:inline">•</span>
           <div className="font-semibold text-slate-700">
-            Total Target: <strong className="text-[#059669]">{Number(antrean.qty).toLocaleString('id-ID')} Pcs</strong>
+            Total Target: <strong className="text-[#059669]">{Number(antrean.qty || 0).toLocaleString('id-ID')} Pcs</strong>
           </div>
         </div>
 
@@ -897,4 +1249,3 @@ export default function ModalShowAntrean({
     </div>
   );
 }
-

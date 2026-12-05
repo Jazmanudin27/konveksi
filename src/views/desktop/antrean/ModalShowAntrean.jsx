@@ -54,7 +54,7 @@ function getStatusBadgeClass(status) {
 
 function InfoRow({ label, value, mono = false }) {
   return (
-    <div className="flex items-start justify-between gap-3 py-2 text-[13px]">
+    <div className="flex items-start justify-between gap-3 py-1.5 text-[13px]">
       <span className="text-slate-500 font-medium shrink-0">{label}</span>
       <div
         className={`text-right font-semibold text-slate-800 break-words min-w-0 ${
@@ -69,7 +69,7 @@ function InfoRow({ label, value, mono = false }) {
 
 function StageField({ label, value, mono = false, valueClass = 'text-slate-800' }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 last:border-b-0 text-[13px]">
+    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100 last:border-b-0 text-[13px]">
       <span className="text-slate-500 font-medium shrink-0">{label}</span>
       <span
         className={`text-right font-bold truncate ${mono ? 'font-mono' : ''} ${valueClass}`}
@@ -125,25 +125,25 @@ export default function ModalShowAntrean({
       return acc + q * h;
     }, 0);
 
-    // Upah Borongan (Cutting, Jahit, Finishing)
-    const biayaCut = Number(
-      antrean?.totalBiayaCutting ||
-        qtyTarget * (Number(antrean?.tarifCutting) || 1500)
-    );
-    const biayaJht = Number(
-      antrean?.totalBiayaJahit ||
-        qtyTarget * (Number(antrean?.tarifJahit) || 3500)
-    );
-    const biayaFin = Number(
-      antrean?.totalBiayaFinishing ||
-        qtyTarget * (Number(antrean?.tarifFinishing) || 1000)
-    );
+    // Upah Borongan (Cutting, Jahit, Finishing) - guard MySQL "0.00" truthy strings
+    const rawCut = Number(antrean?.totalBiayaCutting || 0);
+    const rawJht = Number(antrean?.totalBiayaJahit || 0);
+    const rawFin = Number(antrean?.totalBiayaFinishing || 0);
+    const tarifCut = Number(antrean?.tarifCutting || 0) || 1500;
+    const tarifJht = Number(antrean?.tarifJahit || 0) || 3500;
+    const tarifFin = Number(antrean?.tarifFinishing || 0) || 1000;
+
+    const biayaCut = rawCut > 0 ? rawCut : qtyTarget * tarifCut;
+    const biayaJht = rawJht > 0 ? rawJht : qtyTarget * tarifJht;
+    const biayaFin = rawFin > 0 ? rawFin : qtyTarget * tarifFin;
     const totalUpah = biayaCut + biayaJht + biayaFin;
 
     // Total HPP & HPP Per Pcs
-    const totalHpp = Number(antrean?.totalHpp) || totalBahan + totalUpah;
+    const rawTotalHpp = Number(antrean?.totalHpp || 0);
+    const totalHpp = rawTotalHpp > 0 ? rawTotalHpp : totalBahan + totalUpah;
+    const rawHppPerPcs = Number(antrean?.hppPerPcs || 0);
     const hppPerPcs =
-      Number(antrean?.hppPerPcs) || Math.round(totalHpp / qtyTarget);
+      rawHppPerPcs > 0 ? rawHppPerPcs : Math.round(totalHpp / qtyTarget);
 
     // Profit & Margin jika ada harga produk
     const hargaJual = Number(prod?.harga || 0);
@@ -262,7 +262,7 @@ export default function ModalShowAntrean({
   return (
     <div className="fixed inset-0 z-50 bg-[#edf1f7] flex flex-col overflow-hidden animate-fade-in font-sans">
       {/* 1. TOP NAVBAR FULL SCREEN */}
-      <div className="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0">
+      <div className="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -407,10 +407,10 @@ export default function ModalShowAntrean({
 
       {/* 2. BODY CONTAINER MASTER-DETAIL */}
       <div className="flex-1 overflow-y-auto min-h-0">
-        <div className="max-w-[1440px] mx-auto w-full p-3 sm:p-4 space-y-3">
+        <div className="max-w-[1440px] mx-auto w-full p-2 sm:p-2.5 space-y-2">
           {/* STRIP KPI RINGKASAN ATAS (4 KARTU SEJAJAR) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <div className="bg-white border border-slate-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Target Produksi
@@ -422,12 +422,12 @@ export default function ModalShowAntrean({
                   Deadline: <strong className="text-slate-700">{antrean.deadline || '-'}</strong>
                 </span>
               </div>
-              <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 text-[#0284c7] flex items-center justify-center shrink-0">
-                <Shirt className="w-4.5 h-4.5" />
+              <div className="w-8 h-8 rounded-lg bg-sky-50 border border-sky-200 text-[#0284c7] flex items-center justify-center shrink-0">
+                <Shirt className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+            <div className="bg-white border border-slate-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Total Biaya Bahan
@@ -439,12 +439,12 @@ export default function ModalShowAntrean({
                   {kebutuhanBahanList.length} item terdaftar
                 </span>
               </div>
-              <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
-                <Boxes className="w-4.5 h-4.5" />
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                <Boxes className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+            <div className="bg-white border border-slate-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Upah Borongan
@@ -456,12 +456,12 @@ export default function ModalShowAntrean({
                   Cutting + Jahit + Finishing
                 </span>
               </div>
-              <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
-                <Coins className="w-4.5 h-4.5" />
+              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                <Coins className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white border border-emerald-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-3">
+            <div className="bg-white border border-emerald-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
                   Estimasi HPP / Pcs
@@ -473,19 +473,19 @@ export default function ModalShowAntrean({
                   Batch: <strong className="font-mono text-slate-700">Rp {hppShowData.totalHpp.toLocaleString('id-ID')}</strong>
                 </span>
               </div>
-              <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-4.5 h-4.5" />
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
               </div>
             </div>
           </div>
 
           {/* GRID UTAMA 2 KOLOM: KIRI IDENTITAS & PRODUK (4 KOL), KANAN PROGRES & BAHAN (8 KOL) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
             {/* KOLOM KIRI: INFORMASI ANTREAN & SPESIFIKASI PRODUK */}
-            <div className="lg:col-span-4 space-y-3">
+            <div className="lg:col-span-4 space-y-2">
               {/* KARTU 1: INFORMASI ANTREAN & SPK */}
-              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <ReceiptText className="w-4 h-4 text-[#0284c7] shrink-0" />
                     <h4 className="font-bold text-xs text-slate-800 truncate">
@@ -501,7 +501,7 @@ export default function ModalShowAntrean({
                   </span>
                 </div>
 
-                <div className="px-3.5 py-1 divide-y divide-slate-100">
+                <div className="px-3 py-0.5 divide-y divide-slate-100">
                   <InfoRow
                     label="No. Antrian"
                     value={
@@ -571,8 +571,8 @@ export default function ModalShowAntrean({
               </div>
 
               {/* KARTU 2: SPESIFIKASI MODEL PRODUK */}
-              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Shirt className="w-4 h-4 text-[#0284c7] shrink-0" />
                     <h4 className="font-bold text-xs text-slate-800 truncate">
@@ -585,11 +585,11 @@ export default function ModalShowAntrean({
                 </div>
 
                 {productImage && (
-                  <div className="px-3.5 pt-3 pb-2 border-b border-slate-100 flex items-center gap-3 bg-slate-50/60">
+                  <div className="px-3 py-2 border-b border-slate-100 flex items-center gap-2.5 bg-slate-50/60">
                     <img
                       src={productImage}
                       alt={displayName}
-                      className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                      className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="font-extrabold text-xs text-slate-900 truncate">
@@ -602,7 +602,7 @@ export default function ModalShowAntrean({
                   </div>
                 )}
 
-                <div className="px-3.5 py-1 divide-y divide-slate-100">
+                <div className="px-3 py-0.5 divide-y divide-slate-100">
                   <InfoRow
                     label="Kode SKU"
                     value={
@@ -667,10 +667,10 @@ export default function ModalShowAntrean({
             </div>
 
             {/* KOLOM KANAN: ALUR PROGRES TAHAPAN + BAHAN & RINCIAN BIAYA */}
-            <div className="lg:col-span-8 space-y-3">
+            <div className="lg:col-span-8 space-y-2">
               {/* KARTU 3: ALUR & PROGRES TAHAPAN PRODUKSI */}
-              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-[#0284c7]" />
                     <h4 className="font-bold text-xs text-slate-800">
@@ -703,11 +703,11 @@ export default function ModalShowAntrean({
                 </div>
 
                 {visibleCardsCount > 0 && (
-                  <div className="p-3 space-y-2.5">
+                  <div className="p-2 space-y-2">
                     {/* TAHAP 2: CUTTING */}
                     {showCutting && (
                       <div className="border border-slate-200 rounded-lg overflow-hidden">
-                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                        <div className="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                             <Scissors className="w-3.5 h-3.5 text-[#0284c7]" />
                             Tahap 2: Potong / Cutting
@@ -724,7 +724,7 @@ export default function ModalShowAntrean({
                         </div>
 
                         {antrean.tglSerahCutting ? (
-                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                          <div className="p-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5">
                             <StageField label="Tgl Serah" value={antrean.tglSerahCutting} mono />
                             <StageField
                               label="Tim Potong"
@@ -743,13 +743,13 @@ export default function ModalShowAntrean({
                               valueClass="text-[#059669]"
                             />
                             {antrean.catatanCutting && (
-                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                              <div className="sm:col-span-2 pt-1 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
                                 <strong>Catatan:</strong> {antrean.catatanCutting}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-amber-50/60 text-xs gap-2">
+                          <div className="p-2 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-amber-50/60 text-xs gap-2">
                             <div className="text-amber-800 text-[11px]">
                               Status: <strong>Antrean Baru</strong>. Siap dialokasikan ke Tim Potong.
                             </div>
@@ -771,7 +771,7 @@ export default function ModalShowAntrean({
                     {/* TAHAP 3: JAHIT */}
                     {showJahit && (
                       <div className="border border-slate-200 rounded-lg overflow-hidden">
-                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                        <div className="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                             <SewingMachineIcon className="w-3.5 h-3.5 text-[#4f46e5]" />
                             Tahap 3: Perakitan / Jahit
@@ -788,7 +788,7 @@ export default function ModalShowAntrean({
                         </div>
 
                         {antrean.tglSerahJahit ? (
-                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                          <div className="p-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5">
                             <StageField label="Tgl Serah" value={antrean.tglSerahJahit} mono />
                             <StageField
                               label="Tim Jahit"
@@ -807,13 +807,13 @@ export default function ModalShowAntrean({
                               valueClass="text-[#059669]"
                             />
                             {antrean.catatanJahit && (
-                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                              <div className="sm:col-span-2 pt-1 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
                                 <strong>Catatan:</strong> {antrean.catatanJahit}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
+                          <div className="p-2 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
                             <div className="text-slate-600 text-[11px]">
                               Cutting berjalan/selesai. Siap perakitan Sewing.
                             </div>
@@ -835,7 +835,7 @@ export default function ModalShowAntrean({
                     {/* TAHAP 4: QC */}
                     {showQc && (
                       <div className="border border-slate-200 rounded-lg overflow-hidden">
-                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                        <div className="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
                             Tahap 4: Quality Control (QC)
@@ -852,7 +852,7 @@ export default function ModalShowAntrean({
                         </div>
 
                         {antrean.tglSerahQc ? (
-                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                          <div className="p-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5">
                             <StageField label="Tgl Masuk QC" value={antrean.tglSerahQc} mono />
                             <StageField
                               label="Tim / Petugas"
@@ -882,13 +882,13 @@ export default function ModalShowAntrean({
                               valueClass="text-[#0f766e]"
                             />
                             {antrean.catatanQc && (
-                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                              <div className="sm:col-span-2 pt-1 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
                                 <strong>Catatan:</strong> {antrean.catatanQc}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
+                          <div className="p-2 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
                             <div className="text-slate-600 text-[11px]">
                               Jahit berjalan/selesai. Siap dialokasikan ke QC.
                             </div>
@@ -910,7 +910,7 @@ export default function ModalShowAntrean({
                     {/* TAHAP 5: FINISHING & PACKING */}
                     {showFinishing && (
                       <div className="border border-slate-200 rounded-lg overflow-hidden">
-                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                        <div className="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                             <PackageCheck className="w-3.5 h-3.5 text-emerald-600" />
                             Tahap 5: Finishing &amp; Packing
@@ -927,7 +927,7 @@ export default function ModalShowAntrean({
                         </div>
 
                         {antrean.tglSerahFinishing ? (
-                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                          <div className="p-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5">
                             <StageField label="Tgl Masuk" value={antrean.tglSerahFinishing} mono />
                             <StageField
                               label="Tim Finishing"
@@ -966,18 +966,18 @@ export default function ModalShowAntrean({
                               valueClass="text-[#047857]"
                             />
                             {antrean.catatanRejectQc && (
-                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-rose-700 text-[11px]">
+                              <div className="sm:col-span-2 pt-1 mt-1 border-t border-slate-100 text-rose-700 text-[11px]">
                                 <strong>Reject:</strong> {antrean.catatanRejectQc}
                               </div>
                             )}
                             {antrean.catatanFinishing && (
-                              <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
+                              <div className="sm:col-span-2 pt-1 mt-1 border-t border-slate-100 text-slate-600 text-[11px]">
                                 <strong>Catatan:</strong> {antrean.catatanFinishing}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <div className="p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
+                          <div className="p-2 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-50/70 text-xs gap-2">
                             <div className="text-slate-600 text-[11px]">
                               Dalam inspeksi QC. Siap verifikasi jumlah &amp; ke Finishing.
                             </div>
@@ -999,7 +999,7 @@ export default function ModalShowAntrean({
                     {/* TAHAP 6: HISTORI PENYERAHAN GUDANG JADI */}
                     {showGudangJadi && (
                       <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-lg overflow-hidden">
-                        <div className="px-3 py-2 border-b border-emerald-200 flex items-center justify-between gap-2">
+                        <div className="px-2.5 py-1.5 border-b border-emerald-200 flex items-center justify-between gap-2">
                           <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                             <Warehouse className="w-3.5 h-3.5 text-emerald-600" />
                             Tahap 6: Serah Terima Gudang Jadi
@@ -1009,7 +1009,7 @@ export default function ModalShowAntrean({
                           </span>
                         </div>
 
-                        <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
+                        <div className="p-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5">
                           <StageField
                             label="Tgl Diserahkan"
                             value={antrean.tglSerahGudang || '-'}
@@ -1020,7 +1020,7 @@ export default function ModalShowAntrean({
                             value={antrean.timFinishing || 'Tim Finishing'}
                             valueClass="text-emerald-700"
                           />
-                          <div className="sm:col-span-2 pt-1.5 mt-1 border-t border-emerald-200/70 flex items-center justify-between text-xs">
+                          <div className="sm:col-span-2 pt-1 mt-1 border-t border-emerald-200/70 flex items-center justify-between text-xs">
                             <span className="text-slate-600 font-medium">Status Gudang</span>
                             <span className="font-bold text-emerald-800">
                               Tersimpan di Mutasi Gudang Jadi
@@ -1034,8 +1034,8 @@ export default function ModalShowAntrean({
               </div>
 
               {/* KARTU 4: BAHAN BAKU & RINCIAN BIAYA (TABBED) */}
-              <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
+                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Layers className="w-4 h-4 text-[#0284c7] shrink-0" />
                     <h4 className="font-bold text-xs text-slate-800 truncate">
@@ -1072,30 +1072,30 @@ export default function ModalShowAntrean({
                 {activeCostTab === 'bahan' ? (
                   <div className="overflow-x-auto">
                     {kebutuhanBahanList.length === 0 ? (
-                      <div className="p-6 text-center text-slate-400 text-xs">
+                      <div className="p-4 text-center text-slate-400 text-xs">
                         Tidak ada rincian bahan/aksesoris khusus yang terdaftar untuk SPK ini.
                       </div>
                     ) : (
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="bg-[#f8fafc] text-slate-500 text-[10px] font-extrabold uppercase border-b border-slate-200">
-                            <th className="py-2 px-2.5 text-center w-10 border-r border-slate-200">
+                            <th className="py-1.5 px-2.5 text-center w-10 border-r border-slate-200">
                               NO
                             </th>
-                            <th className="py-2 px-3 border-r border-slate-200">
+                            <th className="py-1.5 px-2.5 border-r border-slate-200">
                               NAMA BAHAN / AKSESORIS
                             </th>
-                            <th className="py-2 px-3 text-center w-20 border-r border-slate-200">
+                            <th className="py-1.5 px-2.5 text-center w-20 border-r border-slate-200">
                               QTY
                             </th>
-                            <th className="py-2 px-3 w-24 border-r border-slate-200">SATUAN</th>
-                            <th className="py-2 px-3 text-right w-28 border-r border-slate-200">
+                            <th className="py-1.5 px-2.5 w-24 border-r border-slate-200">SATUAN</th>
+                            <th className="py-1.5 px-2.5 text-right w-28 border-r border-slate-200">
                               HARGA SATUAN
                             </th>
-                            <th className="py-2 px-3 text-right w-32 border-r border-slate-200">
+                            <th className="py-1.5 px-2.5 text-right w-32 border-r border-slate-200">
                               SUBTOTAL
                             </th>
-                            <th className="py-2 px-3 text-slate-600">CATATAN / SPEK</th>
+                            <th className="py-1.5 px-2.5 text-slate-600">CATATAN / SPEK</th>
                           </tr>
                         </thead>
                         <tbody className="font-medium text-slate-700 divide-y divide-slate-100">
@@ -1105,27 +1105,27 @@ export default function ModalShowAntrean({
                             const sub = q * h;
                             return (
                               <tr key={item.id || idx} className="hover:bg-slate-50 transition-colors">
-                                <td className="py-2 px-2.5 text-center text-slate-400 font-semibold text-[11px] border-r border-slate-200">
+                                <td className="py-1.5 px-2.5 text-center text-slate-400 font-semibold text-[11px] border-r border-slate-200">
                                   {idx + 1}
                                 </td>
-                                <td className="py-2 px-3 font-bold text-slate-900 border-r border-slate-200">
+                                <td className="py-1.5 px-2.5 font-bold text-slate-900 border-r border-slate-200">
                                   {item.namaBahan || '-'}
                                 </td>
-                                <td className="py-2 px-3 text-center font-mono font-bold text-xs text-slate-800 border-r border-slate-200">
+                                <td className="py-1.5 px-2.5 text-center font-mono font-bold text-xs text-slate-800 border-r border-slate-200">
                                   {q.toLocaleString('id-ID')}
                                 </td>
-                                <td className="py-2 px-3 border-r border-slate-200">
+                                <td className="py-1.5 px-2.5 border-r border-slate-200">
                                   <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold border border-slate-200 text-[11px]">
                                     {item.satuan || 'Pcs'}
                                   </span>
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono font-semibold text-slate-700 border-r border-slate-200">
+                                <td className="py-1.5 px-2.5 text-right font-mono font-semibold text-slate-700 border-r border-slate-200">
                                   Rp {h.toLocaleString('id-ID')}
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono font-bold text-xs text-[#0284c7] border-r border-slate-200 bg-sky-50/30">
+                                <td className="py-1.5 px-2.5 text-right font-mono font-bold text-xs text-[#0284c7] border-r border-slate-200 bg-sky-50/30">
                                   Rp {sub.toLocaleString('id-ID')}
                                 </td>
-                                <td className="py-2 px-3 text-slate-600 text-[11px]">
+                                <td className="py-1.5 px-2.5 text-slate-600 text-[11px]">
                                   {item.catatan || '-'}
                                 </td>
                               </tr>
@@ -1134,26 +1134,26 @@ export default function ModalShowAntrean({
                         </tbody>
                         <tfoot>
                           <tr className="bg-slate-50 border-t border-slate-200 font-bold text-xs">
-                            <td colSpan={2} className="py-2 px-3 text-right text-slate-600 border-r border-slate-200">
+                            <td colSpan={2} className="py-1.5 px-2.5 text-right text-slate-600 border-r border-slate-200">
                               Total Alokasi ({kebutuhanBahanList.length} Item)
                             </td>
-                            <td className="py-2 px-3 text-center font-mono text-slate-800 border-r border-slate-200">
+                            <td className="py-1.5 px-2.5 text-center font-mono text-slate-800 border-r border-slate-200">
                               {totalBahanQty.toLocaleString('id-ID')}
                             </td>
-                            <td colSpan={2} className="py-2 px-3 text-right text-slate-500 border-r border-slate-200">
+                            <td colSpan={2} className="py-1.5 px-2.5 text-right text-slate-500 border-r border-slate-200">
                               Total Biaya Bahan
                             </td>
-                            <td className="py-2 px-3 text-right font-mono text-[#0284c7] border-r border-slate-200">
+                            <td className="py-1.5 px-2.5 text-right font-mono text-[#0284c7] border-r border-slate-200">
                               Rp {hppShowData.totalBahan.toLocaleString('id-ID')}
                             </td>
-                            <td className="py-2 px-3"></td>
+                            <td className="py-1.5 px-2.5"></td>
                           </tr>
                         </tfoot>
                       </table>
                     )}
                   </div>
                 ) : (
-                  <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-0.5">
+                  <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0.5">
                     <StageField
                       label="Biaya Bahan Baku"
                       value={`Rp ${hppShowData.totalBahan.toLocaleString('id-ID')}`}
@@ -1219,7 +1219,7 @@ export default function ModalShowAntrean({
       </div>
 
       {/* 3. BOTTOM BAR */}
-      <div className="bg-white border-t border-[#cbd5e1] px-3 sm:px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-md shrink-0">
+      <div className="bg-white border-t border-[#cbd5e1] px-3 py-1.5 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-md shrink-0">
         <div className="flex items-center gap-3 text-xs">
           <div className="text-slate-500 font-medium">
             No Antrean: <span className="font-mono font-bold text-slate-800">{antrean.noAntrian}</span>

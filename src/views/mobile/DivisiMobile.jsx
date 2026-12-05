@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   Scissors,
   ShieldCheck,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import DetailPermintaanModalMobile from './DetailPermintaanModalMobile';
 import CetakSpkModal from '../desktop/antrean/CetakSpkModal';
+import SewingMachineIcon from '../desktop/antrean/SewingMachineIcon';
 
 const DIVISION_CONFIG = {
   cutting: {
@@ -30,6 +31,20 @@ const DIVISION_CONFIG = {
     tabs: [
       { key: 'masuk', label: 'Menunggu' },
       { key: 'proses', label: 'Diproses' },
+      { key: 'riwayat', label: 'Riwayat' },
+    ],
+  },
+  jahit: {
+    title: 'Divisi Jahit',
+    subtitle: 'Perakitan & Penjahitan',
+    gradient: 'from-purple-700 via-fuchsia-700 to-purple-800',
+    accentBg: 'bg-purple-600',
+    accentText: 'text-purple-700',
+    accentSoft: 'bg-purple-50 border-purple-200 text-purple-800',
+    Icon: SewingMachineIcon,
+    tabs: [
+      { key: 'masuk', label: 'Siap Jahit' },
+      { key: 'proses', label: 'Sedang Jahit' },
       { key: 'riwayat', label: 'Riwayat' },
     ],
   },
@@ -62,7 +77,7 @@ const DIVISION_CONFIG = {
 };
 
 export default function DivisiMobile({
-  division = 'cutting', // 'cutting' | 'qc' | 'finishing'
+  division = 'cutting', // 'cutting' | 'jahit' | 'qc' | 'finishing'
   antreanList = [],
   products = [],
   currentUser = null,
@@ -80,6 +95,10 @@ export default function DivisiMobile({
   const [refreshing, setRefreshing] = useState(false);
   const [detailItem, setDetailItem] = useState(null);
   const [qrItem, setQrItem] = useState(null);
+
+  useEffect(() => {
+    setActiveTab(cfg.tabs[0].key);
+  }, [division]);
 
   const getProductBySku = (sku) =>
     products.find((p) => (p.sku || '').toLowerCase() === (sku || '').toLowerCase()) || null;
@@ -103,17 +122,25 @@ export default function DivisiMobile({
         (a) => a.status === 'Proses Cutting' || a.status === 'Sedang Diproses'
       );
       map.riwayat = antreanList.filter((a) =>
-        ['Proses Jahit', 'Proses QC', 'Proses Finishing', 'Menunggu Approval Gudang', 'Selesai'].includes(a.status)
+        ['Proses Jahit', 'Proses QC', 'Proses Finishing', 'Menunggu Approval Gudang', 'Selesai', 'Selesai Gudang'].includes(a.status)
+      );
+    } else if (division === 'jahit') {
+      map.masuk = antreanList.filter(
+        (a) => a.status === 'Proses Cutting' || a.status === 'Sedang Diproses'
+      );
+      map.proses = antreanList.filter((a) => a.status === 'Proses Jahit');
+      map.riwayat = antreanList.filter((a) =>
+        ['Proses QC', 'Proses Finishing', 'Menunggu Approval Gudang', 'Selesai', 'Selesai Gudang'].includes(a.status)
       );
     } else if (division === 'qc') {
       map.proses = antreanList.filter((a) => a.status === 'Proses QC');
       map.riwayat = antreanList.filter((a) =>
-        ['Proses Finishing', 'Menunggu Approval Gudang', 'Selesai'].includes(a.status)
+        ['Proses Finishing', 'Menunggu Approval Gudang', 'Selesai', 'Selesai Gudang'].includes(a.status)
       );
     } else {
       map.proses = antreanList.filter((a) => a.status === 'Proses Finishing');
       map.riwayat = antreanList.filter((a) =>
-        ['Menunggu Approval Gudang', 'Selesai'].includes(a.status)
+        ['Menunggu Approval Gudang', 'Selesai', 'Selesai Gudang'].includes(a.status)
       );
     }
     return map;
@@ -137,6 +164,11 @@ export default function DivisiMobile({
       if (item.status === 'Menunggu Cutting') return 'Mulai Cutting';
       if (item.status === 'Proses Cutting' || item.status === 'Sedang Diproses')
         return 'Selesai → Serah Jahit';
+    }
+    if (division === 'jahit') {
+      if (item.status === 'Proses Cutting' || item.status === 'Sedang Diproses')
+        return 'Ambil & Mulai Jahit';
+      if (item.status === 'Proses Jahit') return 'Selesai → Serah QC';
     }
     if (division === 'qc' && item.status === 'Proses QC') {
       return 'Inspeksi QC → Finishing';
@@ -288,6 +320,11 @@ export default function DivisiMobile({
                       {isUrgent && (
                         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 text-[9.5px] font-black">
                           <Flame className="w-2.5 h-2.5" /> URGENT
+                        </span>
+                      )}
+                      {division === 'jahit' && item.timJahit && (
+                        <span className="px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 text-[9.5px] font-bold">
+                          Penjahit: {item.timJahit}
                         </span>
                       )}
                     </div>

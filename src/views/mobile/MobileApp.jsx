@@ -106,7 +106,7 @@ export default function MobileApp({
   onLogout = () => {},
 }) {
   const isGudang = userRole === 'gudang';
-  const isDivisiOperasional = ['cutting', 'qc', 'finishing'].includes(userRole);
+  const isDivisiOperasional = ['cutting', 'jahit', 'qc', 'finishing'].includes(userRole);
   // Tab Navigasi Aktif Mobile: 'home' | 'antrean' | 'mutasi' | 'produk' | 'menu'
   // Diinisialisasi langsung dari URL hash agar saat di-reload tetap di menu tersebut!
   const [mobileRoute, setMobileRoute] = useState(() => resolveMobileRouteFromHash(isGudang, userRole));
@@ -359,7 +359,7 @@ export default function MobileApp({
     };
   };
 
-  // KHUSUS ROLE CUTTING, QC, FINISHING DI MOBILE: TAMPILAN KERJA DIVISI + SCANNER KAMERA
+  // KHUSUS ROLE CUTTING, JAHIT, QC, FINISHING DI MOBILE: TAMPILAN KERJA DIVISI + SCANNER KAMERA
   if (isDivisiOperasional) {
     return (
       <div className="min-h-screen w-full bg-slate-100 font-sans text-slate-800">

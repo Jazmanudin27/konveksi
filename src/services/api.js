@@ -46,6 +46,7 @@ export const api = {
   createProduct: (data) => request('/products', { method: 'POST', body: JSON.stringify(data) }),
   updateProduct: (id, data) => request(`/products/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+  importProducts: (items) => request('/products/import', { method: 'POST', body: JSON.stringify({ items }) }),
   saveResepBahan: (sku, kebutuhanBahan, applyToCategory = true) =>
     request(`/products/resep-bahan/${encodeURIComponent(sku)}`, {
       method: 'PUT',

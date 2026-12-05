@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { api } from "../../services/api";
 import { Swal } from "../../utils/swal";
+import ImportProdukModal from "./produk/ImportProdukModal";
 
 const PRODUCT_STATUSES = [
   { value: 'Aktif', label: 'Aktif', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -137,6 +138,7 @@ export default function Produk({
   const [viewProduct, setViewProduct] = useState(null);
   const [deleteProduct, setDeleteProduct] = useState(null);
   const [isManageSizesOpen, setIsManageSizesOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   // Dynamic Sizes State
   const [sizes, setSizes] = useState([]);
@@ -443,7 +445,8 @@ export default function Produk({
 
         <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={() => showToast("Fitur import Excel/CSV siap digunakan.")}
+            type="button"
+            onClick={() => setIsImportOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold shadow-xs transition-all cursor-pointer border border-emerald-400/30"
           >
             <Upload className="w-3.5 h-3.5" />
@@ -1687,6 +1690,19 @@ export default function Produk({
         </div>
       </div>
       )}
+
+      {/* MODAL IMPORT / UPDATE SKU (EXCEL / CSV + TEMPLATE) */}
+      <ImportProdukModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        existingProducts={products}
+        onSuccess={async () => {
+          try {
+            const fresh = await api.getProducts();
+            if (Array.isArray(fresh)) setProducts(fresh);
+          } catch (_) {}
+        }}
+      />
 
       {/* 5. MODAL FORM TAMBAH / EDIT PRODUK */}
       {modalMode && (

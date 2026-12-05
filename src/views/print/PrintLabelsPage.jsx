@@ -1,13 +1,13 @@
 // src/views/print/PrintLabelsPage.jsx
-import React, { useEffect, useMemo, useState } from 'react';
-import { Printer, Layers, X, Loader2, AlertCircle } from 'lucide-react';
-import QRCode from '../../components/common/QRCode';
-import { api } from '../../services/api';
-import { buildUnitQrValue } from '../../utils/qrLabel';
+import React, { useEffect, useMemo, useState } from "react";
+import { Printer, Layers, X, Loader2, AlertCircle } from "lucide-react";
+import QRCode from "../../components/common/QRCode";
+import { api } from "../../services/api";
+import { buildUnitQrValue } from "../../utils/qrLabel";
 
 export default function PrintLabelsPage({ antreanId }) {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [antrean, setAntrean] = useState(null);
   const [allAntrean, setAllAntrean] = useState([]);
   const [products, setProducts] = useState([]);
@@ -17,7 +17,7 @@ export default function PrintLabelsPage({ antreanId }) {
     let active = true;
     async function load() {
       setLoading(true);
-      setError('');
+      setError("");
       try {
         const [list, prods] = await Promise.all([
           api.getAntrean(),
@@ -34,8 +34,8 @@ export default function PrintLabelsPage({ antreanId }) {
           safeList.find((a) => String(a.id) === String(antreanId)) ||
           safeList.find(
             (a) =>
-              String(a.noAntrian || '').toLowerCase() ===
-              decodeURIComponent(String(antreanId || '')).toLowerCase()
+              String(a.noAntrian || "").toLowerCase() ===
+              decodeURIComponent(String(antreanId || "")).toLowerCase(),
           );
 
         if (!target) {
@@ -45,7 +45,7 @@ export default function PrintLabelsPage({ antreanId }) {
           document.title = `Cetak Label QR - ${target.noAntrian || `ANT-${target.id}`}`;
         }
       } catch (err) {
-        if (active) setError(err.message || 'Gagal memuat data SPK.');
+        if (active) setError(err.message || "Gagal memuat data SPK.");
       } finally {
         if (active) setLoading(false);
       }
@@ -59,10 +59,13 @@ export default function PrintLabelsPage({ antreanId }) {
   // Produk lain dalam 1 SPK / 1 No. Reff PO
   const siblingItems = useMemo(() => {
     if (!antrean) return [];
-    const reff = String(antrean.noReff || '').trim();
-    if (!reff || reff === '-' || allAntrean.length === 0) return [antrean];
+    const reff = String(antrean.noReff || "").trim();
+    if (!reff || reff === "-" || allAntrean.length === 0) return [antrean];
     const matched = allAntrean.filter(
-      (a) => String(a.noReff || '').trim().toLowerCase() === reff.toLowerCase()
+      (a) =>
+        String(a.noReff || "")
+          .trim()
+          .toLowerCase() === reff.toLowerCase(),
     );
     return matched.length > 1 ? matched : [antrean];
   }, [antrean, allAntrean]);
@@ -79,8 +82,9 @@ export default function PrintLabelsPage({ antreanId }) {
       const qty = Math.max(1, Number(item.qty) || 1);
       const prod = products.find((p) => p.sku === item.sku) || null;
       const noAntrian = item.noAntrian || `ANT-${item.id}`;
-      const displayName = item.namaProduk || prod?.namaProduk || item.sku || '-';
-      const displaySku = item.sku || '-';
+      const displayName =
+        item.namaProduk || prod?.namaProduk || item.sku || "-";
+      const displaySku = item.sku || "-";
 
       for (let i = 1; i <= qty; i++) {
         list.push({
@@ -110,7 +114,9 @@ export default function PrintLabelsPage({ antreanId }) {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-3 p-6 text-center">
         <AlertCircle className="w-10 h-10 text-rose-500" />
-        <p className="text-sm font-bold text-slate-800">{error || 'Data SPK tidak ditemukan.'}</p>
+        <p className="text-sm font-bold text-slate-800">
+          {error || "Data SPK tidak ditemukan."}
+        </p>
         <button
           type="button"
           onClick={() => window.close()}
@@ -185,7 +191,7 @@ export default function PrintLabelsPage({ antreanId }) {
           {labels.map((lbl) => (
             <div
               key={lbl.key}
-              style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+              style={{ breakInside: "avoid", pageBreakInside: "avoid" }}
               className="bg-white border border-slate-300 border-t-4 border-t-amber-600 rounded-xl p-3 flex flex-col items-center text-center"
             >
               {/* Baris Atas: SPK Badge + Urutan Pcs */}

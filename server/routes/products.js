@@ -44,6 +44,64 @@ router.get('/', async (req, res) => {
   }
 });
 
+// POST bulk import / update products by SKU
+router.post('/import', async (req, res) => {
+  const { items } = req.body;
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Data produk kosong.' });
+  }
+
+  let inserted = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  try {
+    for (const raw of items) {
+      const sku = String(raw.sku || '').trim();
+      const namaProduk = String(raw.namaProduk || '').trim();
+      if (!sku || !namaProduk) {
+        skipped++;
+        continue;
+      }
+
+      const kategori = String(raw.kategori || raw.skuInduk || namaProduk).trim();
+      const skuInduk = String(raw.skuInduk || kategori || namaProduk).trim();
+      const skuBahan = raw.skuBahan ? String(raw.skuBahan).trim() : null;
+      const varian = raw.varian ? String(raw.varian).trim() : null;
+      const warnaHex = raw.warnaHex ? String(raw.warnaHex).trim() : null;
+      const ukuran = raw.ukuran ? String(raw.ukuran).trim() : null;
+      const stok = Number(raw.stok || 0);
+      const status = String(raw.status || 'Aktif').trim() || 'Aktif';
+      const harga = Number(raw.harga || 0);
+      const hargaPotong = Number(raw.hargaPotong || 0);
+      const hpp = Number(raw.hpp || 0) > 0 ? Number(raw.hpp) : Math.round(harga * 0.70);
+
+      const existing = await db.get('SELECT id FROM products WHERE sku = ?', [sku]);
+      if (existing) {
+        await db.run(
+          `UPDATE products
+           SET sku_induk = ?, sku_bahan = ?, nama_produk = ?, kategori = ?, varian = ?, warna_hex = COALESCE(?, warna_hex), ukuran = ?, stok = ?, status = ?, harga = ?, hpp = ?, harga_potong = ?
+           WHERE id = ?`,
+          [skuInduk, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, status, harga, hpp, hargaPotong, existing.id]
+        );
+        updated++;
+      } else {
+        await db.run(
+          `INSERT INTO products (sku_induk, sku, sku_bahan, nama_produk, kategori, varian, warna_hex, ukuran, stok, status, harga, hpp, harga_potong)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, status, harga, hpp, hargaPotong]
+        );
+        inserted++;
+      }
+    }
+
+    res.json({ success: true, inserted, updated, skipped, total: inserted + updated });
+  } catch (err) {
+    console.error('❌ Error POST /api/products/import:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST create product
 router.post('/', async (req, res) => {
   const { skuInduk, sku, skuBahan, namaProduk, kategori, varian, warnaHex, ukuran, stok, status, harga, hpp, hargaPotong } = req.body;

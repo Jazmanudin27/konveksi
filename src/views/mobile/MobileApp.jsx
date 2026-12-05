@@ -241,6 +241,27 @@ export default function MobileApp({
   // State Modal Lanjut Tahap Produksi SOP Mobile
   const [selectedNextStatusItem, setSelectedNextStatusItem] = useState(null);
   const [isGlobalScannerOpen, setIsGlobalScannerOpen] = useState(false);
+  const [scannerActionMode, setScannerActionMode] = useState(null);
+
+  const handleOpenMobileScanner = (mode = null) => {
+    setScannerActionMode(mode || null);
+    setIsGlobalScannerOpen(true);
+  };
+
+  const handleCloseMobileScanner = () => {
+    setIsGlobalScannerOpen(false);
+    setScannerActionMode(null);
+  };
+
+  const jahitWorkers = useMemo(() => {
+    return (employees || []).filter(
+      (e) =>
+        e.status === 'Aktif' &&
+        (String(e.bagian || '').toLowerCase().includes('jahit') ||
+          String(e.bagian || '').toLowerCase().includes('sew') ||
+          String(e.kategori || '').toLowerCase().includes('borongan'))
+    );
+  }, [employees]);
 
   // Handler Buka Modal Serah Tahapan Produksi (Cutting, Jahit, QC, Finishing, Gudang)
   const handleOpenNextStatus = (item) => {
@@ -268,12 +289,13 @@ export default function MobileApp({
   };
 
   // Auto-simpan / update status ke DB langsung saat scan selesai di Mobile (tanpa form!)
-  const handleAutoScanMobile = async (item) => {
+  const handleAutoScanMobile = async (item, actionType, user, extra = {}) => {
     const today = new Date().toISOString().slice(0, 10);
-    const workerName = currentUser?.nama || 'Operator Mobile';
+    const workerName = user?.nama || currentUser?.nama || 'Operator Mobile';
     const currentStatus =
       item.status === 'Sedang Diproses' ? 'Proses Cutting' : item.status;
     const qty = Math.max(1, Number(item.qty) || 1);
+    const effectiveAction = actionType || scannerActionMode;
 
     if (
       currentStatus === 'Menunggu Approval Gudang' ||
@@ -281,6 +303,55 @@ export default function MobileApp({
       currentStatus === 'Selesai Gudang'
     ) {
       throw new Error(`SPK ${item.noAntrian} sudah berstatus "${currentStatus}" dan tidak bisa di-scan lagi.`);
+    }
+
+    if (effectiveAction === 'mulai_cutting') {
+      if (currentStatus !== 'Menunggu Cutting' && currentStatus !== 'Draft') {
+        throw new Error(
+          currentStatus === 'Proses Cutting'
+            ? `SPK ${item.noAntrian} sudah masuk Proses Cutting. Gunakan tombol "Serah Jahit" untuk menyerahkan ke Tukang Jahit.`
+            : `SPK ${item.noAntrian} sudah di tahap "${currentStatus}".`
+        );
+      }
+      await api.serahCutting({
+        ids: [item.id],
+        tglSerahCutting: today,
+        timCutting: userRole === 'cutting' ? workerName : (item.timCutting || workerName),
+        tarifCutting: Number(item.tarifCutting) || 1500,
+        catatanCutting: 'Auto-scan Terima/Mulai Cutting Mobile',
+      });
+      await handleRefreshAntrean();
+      return {
+        message: `Tersimpan! ${item.noAntrian} (${item.namaProduk || item.sku}) → Proses Cutting`,
+        nextStatus: 'Proses Cutting',
+      };
+    }
+
+    if (effectiveAction === 'serah_jahit') {
+      if (currentStatus !== 'Proses Cutting') {
+        throw new Error(
+          currentStatus === 'Menunggu Cutting' || currentStatus === 'Draft'
+            ? `SPK ${item.noAntrian} belum mulai Cutting. Scan di "Mulai Cutting" terlebih dahulu.`
+            : `SPK ${item.noAntrian} sudah berstatus "${currentStatus}".`
+        );
+      }
+      const chosenPenjahit =
+        (extra?.targetWorker || '').trim() ||
+        (userRole === 'jahit' ? workerName : '') ||
+        item.timJahit ||
+        'Tim Jahit';
+      await api.serahJahit({
+        ids: [item.id],
+        tglSerahJahit: today,
+        timJahit: chosenPenjahit,
+        tarifJahit: Number(item.tarifJahit) || 3500,
+        catatanJahit: 'Auto-scan Serah ke Tukang Jahit Mobile',
+      });
+      await handleRefreshAntrean();
+      return {
+        message: `Tersimpan! ${item.noAntrian} (${item.namaProduk || item.sku}) → Diserahkan ke ${chosenPenjahit}`,
+        nextStatus: 'Proses Jahit',
+      };
     }
 
     if (userRole === 'cutting' && !['Menunggu Cutting', 'Draft', 'Proses Cutting'].includes(currentStatus)) {
@@ -369,7 +440,7 @@ export default function MobileApp({
           products={products}
           currentUser={currentUser}
           onNextStatus={handleOpenNextStatus}
-          onOpenScanner={() => setIsGlobalScannerOpen(true)}
+          onOpenScanner={handleOpenMobileScanner}
           onRefresh={handleRefreshAntrean}
           onSwitchToDesktop={onSwitchToDesktop}
           onLogout={onLogout}
@@ -389,11 +460,14 @@ export default function MobileApp({
 
         <ScannerModal
           isOpen={isGlobalScannerOpen}
-          onClose={() => setIsGlobalScannerOpen(false)}
+          onClose={handleCloseMobileScanner}
           division={userRole}
           antreanList={antreanList}
           currentUser={currentUser}
           autoSubmit={true}
+          scanActionMode={scannerActionMode}
+          targetWorkerOptions={scannerActionMode === 'serah_jahit' ? jahitWorkers : []}
+          targetWorkerLabel="Tukang Jahit Penerima"
           onActionSuccess={handleAutoScanMobile}
         />
       </div>

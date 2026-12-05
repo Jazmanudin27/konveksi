@@ -231,14 +231,56 @@ export default function DivisiMobile({
         </div>
 
         {/* TOMBOL UTAMA SCAN QR KAMERA */}
-        <button
-          type="button"
-          onClick={onOpenScanner}
-          className="w-full py-2.5 px-4 rounded-2xl bg-white text-slate-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-transform cursor-pointer"
-        >
-          <Camera className={`w-4 h-4 ${cfg.accentText}`} />
-          <span>Scan QR Label Produk (Kamera HP)</span>
-        </button>
+        {division === 'cutting' ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenScanner && onOpenScanner('mulai_cutting')}
+              className="py-2.5 px-3 rounded-2xl bg-white text-slate-900 shadow-lg active:scale-98 transition-transform cursor-pointer flex items-center gap-2 text-left"
+            >
+              <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+                <Scissors className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11.5px] font-extrabold leading-tight truncate flex items-center gap-1">
+                  <Camera className="w-3 h-3 text-blue-600 shrink-0" />
+                  <span>Mulai Cutting</span>
+                </div>
+                <div className="text-[10px] text-slate-500 font-semibold truncate">
+                  Terima SPK Baru
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenScanner && onOpenScanner('serah_jahit')}
+              className="py-2.5 px-3 rounded-2xl bg-purple-50 border border-purple-200 text-purple-950 shadow-lg active:scale-98 transition-transform cursor-pointer flex items-center gap-2 text-left"
+            >
+              <div className="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
+                <SewingMachineIcon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11.5px] font-extrabold leading-tight truncate flex items-center gap-1">
+                  <Camera className="w-3 h-3 text-purple-700 shrink-0" />
+                  <span>Serah Jahit</span>
+                </div>
+                <div className="text-[10px] text-purple-700 font-semibold truncate">
+                  Ke Tukang Jahit
+                </div>
+              </div>
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onOpenScanner && onOpenScanner(null)}
+            className="w-full py-2.5 px-4 rounded-2xl bg-white text-slate-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-transform cursor-pointer"
+          >
+            <Camera className={`w-4 h-4 ${cfg.accentText}`} />
+            <span>Scan QR Label Produk (Kamera HP)</span>
+          </button>
+        )}
       </div>
 
       {/* FILTER TABS & SEARCH */}

@@ -46,11 +46,15 @@ function readScanLocks() {
   }
 }
 
-function writeScanLock(division, item, nextStatus) {
+function getLockScope(division, scanActionMode) {
+  return scanActionMode ? `${division || 'general'}:${scanActionMode}` : (division || 'general');
+}
+
+function writeScanLock(scope, item, nextStatus) {
   if (!item?.id) return;
   try {
     const locks = readScanLocks();
-    const key = `${division || 'general'}:${item.id}`;
+    const key = `${scope}:${item.id}`;
     locks[key] = {
       lockedStatus: normalizeAntreanStatus(nextStatus || item.status),
       prevStatus: normalizeAntreanStatus(item.status),
@@ -62,11 +66,11 @@ function writeScanLock(division, item, nextStatus) {
   } catch (_) {}
 }
 
-function isItemLockedInStorage(division, item) {
+function isItemLockedInStorage(scope, item) {
   if (!item?.id) return null;
   try {
     const locks = readScanLocks();
-    const key = `${division || 'general'}:${item.id}`;
+    const key = `${scope}:${item.id}`;
     const entry = locks[key];
     if (!entry) return null;
     const normalizedStatus = normalizeAntreanStatus(item.status);
@@ -84,7 +88,7 @@ function isItemLockedInStorage(division, item) {
   }
 }
 
-function getScanEligibilityError(item, division) {
+function getScanEligibilityError(item, division, scanActionMode = null) {
   if (!item) return null;
   const status = normalizeAntreanStatus(item.status);
   const label = item.noAntrian || `ANT-${item.id}`;
@@ -95,6 +99,24 @@ function getScanEligibilityError(item, division) {
     status === 'Selesai Gudang'
   ) {
     return `SUDAH SELESAI! ${label} sudah berstatus "${status}" dan tidak bisa di-scan lagi.`;
+  }
+
+  if (scanActionMode === 'mulai_cutting') {
+    if (!['Menunggu Cutting', 'Draft'].includes(status)) {
+      return status === 'Proses Cutting'
+        ? `SUDAH MULAI CUTTING! ${label} sudah berstatus "Proses Cutting". Gunakan "Scan Serah Jahit" untuk menyerahkan ke penjahit.`
+        : `SUDAH DIPROSES! ${label} sudah berada di tahap "${status}".`;
+    }
+    return null;
+  }
+
+  if (scanActionMode === 'serah_jahit') {
+    if (status !== 'Proses Cutting') {
+      return ['Menunggu Cutting', 'Draft'].includes(status)
+        ? `BELUM CUTTING! ${label} belum mulai Cutting. Scan di "Terima / Mulai Cutting" dulu.`
+        : `SUDAH DISERAHKAN! ${label} sudah berada di tahap "${status}".`;
+    }
+    return null;
   }
 
   if (division === 'cutting') {
@@ -130,6 +152,9 @@ export default function ScannerModal({
   currentUser = null,
   onActionSuccess,
   autoSubmit = false, // true di Mobile: kamera saja tanpa form input, otomatis langsung simpan ke DB
+  scanActionMode = null, // 'mulai_cutting' | 'serah_jahit' | null
+  targetWorkerOptions = [],
+  targetWorkerLabel = 'Petugas Penerima',
 }) {
   // Deteksi perangkat: Mobile pakai Kamera, Desktop pakai Mesin Scanner (Laser Gun)
   const isMobile = () => {
@@ -152,6 +177,7 @@ export default function ScannerModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const [autoSavedCount, setAutoSavedCount] = useState(0);
   const [savedHistory, setSavedHistory] = useState([]);
+  const [selectedTargetWorker, setSelectedTargetWorker] = useState('');
 
   const videoRef = useRef(null);
   const inputRef = useRef(null);
@@ -173,6 +199,9 @@ export default function ScannerModal({
   const onActionSuccessRef = useRef(onActionSuccess);
   const divisionRef = useRef(division);
   const autoSubmitRef = useRef(autoSubmit);
+  const scanActionModeRef = useRef(scanActionMode);
+  const selectedTargetWorkerRef = useRef(selectedTargetWorker);
+  const targetWorkerOptionsRef = useRef(targetWorkerOptions);
   const handleCodeScannedRef = useRef(null);
 
   useEffect(() => {
@@ -190,6 +219,18 @@ export default function ScannerModal({
   useEffect(() => {
     autoSubmitRef.current = autoSubmit;
   }, [autoSubmit]);
+
+  useEffect(() => {
+    scanActionModeRef.current = scanActionMode;
+  }, [scanActionMode]);
+
+  useEffect(() => {
+    selectedTargetWorkerRef.current = selectedTargetWorker;
+  }, [selectedTargetWorker]);
+
+  useEffect(() => {
+    targetWorkerOptionsRef.current = targetWorkerOptions;
+  }, [targetWorkerOptions]);
 
   useEffect(() => {
     matchedItemRef.current = matchedItem;
@@ -258,6 +299,8 @@ export default function ScannerModal({
       setAutoSavedCount(0);
       savedItemsRef.current.clear();
       setSavedHistory([]);
+      setSelectedTargetWorker('');
+      selectedTargetWorkerRef.current = '';
       lastScannedRawRef.current = '';
 
       if (useCamera) {
@@ -273,7 +316,7 @@ export default function ScannerModal({
     return () => {
       stopCamera();
     };
-  }, [isOpen, autoSubmit]);
+  }, [isOpen, autoSubmit, scanActionMode]);
 
   // Listener keyboard global khusus Mesin Scanner Laser di Desktop
   useEffect(() => {
@@ -432,6 +475,7 @@ export default function ScannerModal({
 
   // Tentukan tipe aksi otomatis berdasarkan divisi & status item
   const resolveAutoActionType = (item) => {
+    if (scanActionModeRef.current) return scanActionModeRef.current;
     const activeDivision = divisionRef.current;
     if (activeDivision === 'cutting') {
       return item.status === 'Menunggu Cutting' ? 'mulai_cutting' : 'selesai_cutting';
@@ -451,7 +495,9 @@ export default function ScannerModal({
     setIsProcessing(true);
     try {
       const actionType = resolveAutoActionType(item);
-      const res = await onActionSuccessRef.current(item, actionType, currentUser);
+      const res = await onActionSuccessRef.current(item, actionType, currentUser, {
+        targetWorker: selectedTargetWorkerRef.current,
+      });
       const resultMsg = typeof res === 'string' ? res : res?.message;
       const nextStatus = typeof res === 'object' && res ? res.nextStatus || '' : '';
 
@@ -461,7 +507,7 @@ export default function ScannerModal({
         nextStatus,
         savedAt: Date.now(),
       });
-      writeScanLock(divisionRef.current, item, nextStatus);
+      writeScanLock(getLockScope(divisionRef.current, scanActionModeRef.current), item, nextStatus);
       setSavedHistory((prev) => [
         {
           id: item.id,
@@ -549,7 +595,23 @@ export default function ScannerModal({
 
     // GUARD 2: Tolak QR yang sudah tersimpan di sesi sebelumnya (persistent lock) atau tidak sesuai tahap divisi
     if (autoSubmitRef.current) {
-      const lockedInStorage = isItemLockedInStorage(divisionRef.current, found);
+      if (
+        scanActionModeRef.current === 'serah_jahit' &&
+        Array.isArray(targetWorkerOptionsRef.current) &&
+        targetWorkerOptionsRef.current.length > 0 &&
+        !selectedTargetWorkerRef.current
+      ) {
+        playBeep('error');
+        setScanAlert({
+          type: 'warning',
+          text: 'Pilih Tukang Jahit penerima terlebih dahulu sebelum scan QR!',
+        });
+        setScanQuery('');
+        return;
+      }
+
+      const lockScope = getLockScope(divisionRef.current, scanActionModeRef.current);
+      const lockedInStorage = isItemLockedInStorage(lockScope, found);
       if (lockedInStorage) {
         playBeep('error');
         setScanAlert({
@@ -560,7 +622,11 @@ export default function ScannerModal({
         return;
       }
 
-      const eligibilityErr = getScanEligibilityError(found, divisionRef.current);
+      const eligibilityErr = getScanEligibilityError(
+        found,
+        divisionRef.current,
+        scanActionModeRef.current
+      );
       if (eligibilityErr) {
         playBeep('error');
         setScanAlert({
@@ -734,7 +800,11 @@ export default function ScannerModal({
             </div>
             <div>
               <h3 className="font-extrabold text-xs sm:text-sm text-white leading-tight">
-                Scan QR Code Per Produk (Anti-Tukar)
+                {scanActionMode === 'mulai_cutting'
+                  ? 'Scan Terima / Mulai Cutting'
+                  : scanActionMode === 'serah_jahit'
+                  ? 'Scan Serah ke Tukang Jahit'
+                  : 'Scan QR Code Per Produk (Anti-Tukar)'}
               </h3>
               <p className="text-[10px] sm:text-[11px] text-slate-300">
                 Divisi: <span className="font-bold text-amber-300 uppercase">{division}</span> • Petugas: <strong className="text-emerald-300">{loggedInWorkerName}</strong>
@@ -794,6 +864,32 @@ export default function ScannerModal({
 
         {/* BODY CONTENT */}
         <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3 bg-slate-50 flex-1">
+          {/* PILIH TUKANG JAHIT PENERIMA (KHUSUS MODE SERAH JAHIT) */}
+          {scanActionMode === 'serah_jahit' && targetWorkerOptions.length > 0 && (
+            <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3 space-y-1.5">
+              <label className="block text-[11px] font-extrabold text-purple-950">
+                {targetWorkerLabel} <span className="text-rose-600">*</span>
+              </label>
+              <select
+                value={selectedTargetWorker}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedTargetWorker(val);
+                  selectedTargetWorkerRef.current = val;
+                  if (scanAlert?.type === 'warning') setScanAlert(null);
+                }}
+                className="w-full h-9 px-3 bg-white border border-purple-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-purple-600 cursor-pointer"
+              >
+                <option value="">-- Pilih Tukang Jahit --</option>
+                {targetWorkerOptions.map((w) => (
+                  <option key={w.id || w.nama} value={w.nama}>
+                    {w.nama} ({w.kategori || w.bagian || 'Jahit'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* 1. MODE MESIN SCANNER (DESKTOP) */}
           {scanMode === 'laser' && (
             <div className="border-2 border-dashed border-purple-400 bg-purple-50/60 rounded-2xl p-4 text-center space-y-1.5 shadow-inner">

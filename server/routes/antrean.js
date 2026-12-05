@@ -5,7 +5,7 @@ const router = Router();
 
 // Helper SELECT antrean with joined products
 async function getAntreanSelect(whereClause = '', params = []) {
-  const sql = `
+  const buildSql = (includeGambar) => `
     SELECT 
       a.id,
       a.no_antrian as noAntrian,
@@ -56,13 +56,24 @@ async function getAntreanSelect(whereClause = '', params = []) {
       p.kategori,
       p.varian,
       p.ukuran,
-      p.sku_bahan as skuBahan,
-      p.gambar as gambarProduk
+      p.sku_bahan as skuBahan${includeGambar ? ',\n      p.gambar as gambarProduk' : ''}
     FROM antrean a
     LEFT JOIN products p ON a.sku = p.sku
     ${whereClause}
   `;
-  const rows = await db.all(sql, params);
+
+  let rows;
+  try {
+    rows = await db.all(buildSql(true), params);
+  } catch (err) {
+    if (err?.code === 'ER_BAD_FIELD_ERROR' && String(err.message || '').includes('gambar')) {
+      console.warn('⚠️ Kolom products.gambar belum ada di DB. Jalankan: ALTER TABLE products ADD COLUMN gambar LONGTEXT NULL AFTER harga_potong;');
+      rows = await db.all(buildSql(false), params);
+    } else {
+      throw err;
+    }
+  }
+
   return rows.map((r) => {
     let parsedKebutuhan = [];
     if (r.kebutuhanBahan) {
@@ -78,6 +89,7 @@ async function getAntreanSelect(whereClause = '', params = []) {
     }
     return {
       ...r,
+      gambarProduk: r.gambarProduk || '',
       kebutuhanBahan: Array.isArray(parsedKebutuhan) ? parsedKebutuhan : [],
     };
   });

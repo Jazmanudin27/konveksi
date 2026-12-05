@@ -19,6 +19,109 @@ import {
 } from 'lucide-react';
 import { parseUnitQrValue } from '../../utils/qrLabel';
 
+const SCAN_LOCK_STORAGE_KEY = 'konveksi_mobile_scan_lock_v1';
+const SCAN_LOCK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function normalizeAntreanStatus(status) {
+  if (status === 'Sedang Diproses') return 'Proses Cutting';
+  return status || 'Menunggu Cutting';
+}
+
+function readScanLocks() {
+  try {
+    const raw = localStorage.getItem(SCAN_LOCK_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const now = Date.now();
+    const cleaned = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v && typeof v === 'object' && now - Number(v.savedAt || 0) <= SCAN_LOCK_MAX_AGE_MS) {
+        cleaned[k] = v;
+      }
+    }
+    return cleaned;
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeScanLock(division, item, nextStatus) {
+  if (!item?.id) return;
+  try {
+    const locks = readScanLocks();
+    const key = `${division || 'general'}:${item.id}`;
+    locks[key] = {
+      lockedStatus: normalizeAntreanStatus(nextStatus || item.status),
+      prevStatus: normalizeAntreanStatus(item.status),
+      noAntrian: item.noAntrian || `ANT-${item.id}`,
+      namaProduk: item.namaProduk || item.sku || '',
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(SCAN_LOCK_STORAGE_KEY, JSON.stringify(locks));
+  } catch (_) {}
+}
+
+function isItemLockedInStorage(division, item) {
+  if (!item?.id) return null;
+  try {
+    const locks = readScanLocks();
+    const key = `${division || 'general'}:${item.id}`;
+    const entry = locks[key];
+    if (!entry) return null;
+    const normalizedStatus = normalizeAntreanStatus(item.status);
+    if (
+      entry.lockedStatus === normalizedStatus ||
+      (entry.prevStatus === normalizedStatus && Date.now() - Number(entry.savedAt || 0) < 30000)
+    ) {
+      return entry;
+    }
+    delete locks[key];
+    localStorage.setItem(SCAN_LOCK_STORAGE_KEY, JSON.stringify(locks));
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getScanEligibilityError(item, division) {
+  if (!item) return null;
+  const status = normalizeAntreanStatus(item.status);
+  const label = item.noAntrian || `ANT-${item.id}`;
+
+  if (
+    status === 'Menunggu Approval Gudang' ||
+    status === 'Selesai' ||
+    status === 'Selesai Gudang'
+  ) {
+    return `SUDAH SELESAI! ${label} sudah berstatus "${status}" dan tidak bisa di-scan lagi.`;
+  }
+
+  if (division === 'cutting') {
+    if (!['Menunggu Cutting', 'Draft', 'Proses Cutting'].includes(status)) {
+      return `SUDAH DIPROSES! ${label} sudah berada di tahap "${status}" (bukan tahap Cutting).`;
+    }
+  } else if (division === 'jahit') {
+    if (!['Proses Cutting', 'Proses Jahit'].includes(status)) {
+      return status === 'Menunggu Cutting' || status === 'Draft'
+        ? `BELUM CUTTING! ${label} belum selesai Cutting (status: ${status}).`
+        : `SUDAH SELESAI JAHIT! ${label} sudah berada di tahap "${status}".`;
+    }
+  } else if (division === 'qc') {
+    if (status !== 'Proses QC') {
+      return ['Menunggu Cutting', 'Draft', 'Proses Cutting', 'Proses Jahit'].includes(status)
+        ? `BELUM MASUK QC! ${label} masih berstatus "${status}".`
+        : `SUDAH SELESAI QC! ${label} sudah berada di tahap "${status}".`;
+    }
+  } else if (division === 'finishing') {
+    if (status !== 'Proses Finishing') {
+      return `BELUM MASUK FINISHING! ${label} masih berstatus "${status}".`;
+    }
+  }
+
+  return null;
+}
+
 export default function ScannerModal({
   isOpen,
   onClose,
@@ -48,6 +151,7 @@ export default function ScannerModal({
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [autoSavedCount, setAutoSavedCount] = useState(0);
+  const [savedHistory, setSavedHistory] = useState([]);
 
   const videoRef = useRef(null);
   const inputRef = useRef(null);
@@ -57,12 +161,35 @@ export default function ScannerModal({
   const barcodeBufferRef = useRef('');
   const lastKeyTimeRef = useRef(0);
   const lastCameraScanRef = useRef({ raw: '', time: 0 });
+  const lastScannedRawRef = useRef('');
   const isProcessingRef = useRef(false);
 
-  // Ref sinkron agar callback kamera & keydown selalu membaca state terbaru
+  // Ref sinkron agar callback kamera & keydown selalu membaca state & props terbaru
   const matchedItemRef = useRef(null);
   const scannedUnitsRef = useRef([]);
   const isUnitModeRef = useRef(false);
+  const savedItemsRef = useRef(new Map());
+  const antreanListRef = useRef(antreanList);
+  const onActionSuccessRef = useRef(onActionSuccess);
+  const divisionRef = useRef(division);
+  const autoSubmitRef = useRef(autoSubmit);
+  const handleCodeScannedRef = useRef(null);
+
+  useEffect(() => {
+    antreanListRef.current = antreanList;
+  }, [antreanList]);
+
+  useEffect(() => {
+    onActionSuccessRef.current = onActionSuccess;
+  }, [onActionSuccess]);
+
+  useEffect(() => {
+    divisionRef.current = division;
+  }, [division]);
+
+  useEffect(() => {
+    autoSubmitRef.current = autoSubmit;
+  }, [autoSubmit]);
 
   useEffect(() => {
     matchedItemRef.current = matchedItem;
@@ -129,6 +256,9 @@ export default function ScannerModal({
       setIsProcessing(false);
       isProcessingRef.current = false;
       setAutoSavedCount(0);
+      savedItemsRef.current.clear();
+      setSavedHistory([]);
+      lastScannedRawRef.current = '';
 
       if (useCamera) {
         startCamera();
@@ -160,7 +290,7 @@ export default function ScannerModal({
 
       if (e.key === 'Enter') {
         if (barcodeBufferRef.current.length >= 3) {
-          handleCodeScanned(barcodeBufferRef.current, 'laser');
+          handleCodeScannedRef.current?.(barcodeBufferRef.current, 'laser');
           barcodeBufferRef.current = '';
         }
       } else if (e.key.length === 1) {
@@ -170,7 +300,7 @@ export default function ScannerModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, scanMode, antreanList]);
+  }, [isOpen, scanMode]);
 
   const switchScanMode = (newMode) => {
     setScanMode(newMode);
@@ -191,7 +321,11 @@ export default function ScannerModal({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
       });
       streamRef.current = stream;
       if (videoRef.current) {
@@ -205,7 +339,11 @@ export default function ScannerModal({
               formats: ['qr_code', 'code_128', 'code_39', 'ean_13'],
             });
             startBarcodeDetection();
-          } catch (_) {}
+          } catch (_) {
+            setCameraError('Detektor QR gagal diinisialisasi. Gunakan Google Chrome terbaru.');
+          }
+        } else {
+          setCameraError('Browser ini belum mendukung deteksi QR otomatis. Gunakan Google Chrome di Android.');
         }
       }
     } catch (err) {
@@ -230,7 +368,14 @@ export default function ScannerModal({
   const startBarcodeDetection = () => {
     if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
     scanIntervalRef.current = setInterval(async () => {
-      if (!detectorRef.current || !videoRef.current || videoRef.current.readyState < 2) return;
+      if (
+        isProcessingRef.current ||
+        !detectorRef.current ||
+        !videoRef.current ||
+        videoRef.current.readyState < 2
+      ) {
+        return;
+      }
       try {
         const barcodes = await detectorRef.current.detect(videoRef.current);
         if (barcodes && barcodes.length > 0) {
@@ -245,7 +390,7 @@ export default function ScannerModal({
               return;
             }
             lastCameraScanRef.current = { raw: rawVal, time: now };
-            handleCodeScanned(rawVal, 'camera');
+            handleCodeScannedRef.current?.(rawVal, 'camera');
           }
         }
       } catch (_) {}
@@ -255,16 +400,17 @@ export default function ScannerModal({
   // Cari item antrean dengan validasi ketat (anti tertukar antar SPK & antar produk)
   const findAntreanFromParsed = (parsed) => {
     if (!parsed) return null;
+    const currentList = antreanListRef.current || [];
     if (parsed.isUnitQr) {
       // Cocokkan ID + No. SPK + SKU secara persis agar tidak mungkin tertukar
       return (
-        antreanList.find(
+        currentList.find(
           (a) =>
             String(a.id) === parsed.antreanId &&
             String(a.noAntrian || '').toLowerCase() === parsed.noAntrian.toLowerCase() &&
             String(a.sku || '').toLowerCase() === parsed.sku.toLowerCase()
         ) ||
-        antreanList.find(
+        currentList.find(
           (a) =>
             String(a.noAntrian || '').toLowerCase() === parsed.noAntrian.toLowerCase() &&
             String(a.sku || '').toLowerCase() === parsed.sku.toLowerCase()
@@ -275,7 +421,7 @@ export default function ScannerModal({
 
     const q = parsed.noAntrian.toLowerCase();
     return (
-      antreanList.find(
+      currentList.find(
         (a) =>
           (a.noAntrian && a.noAntrian.toLowerCase() === q) ||
           String(a.id) === parsed.noAntrian ||
@@ -286,25 +432,50 @@ export default function ScannerModal({
 
   // Tentukan tipe aksi otomatis berdasarkan divisi & status item
   const resolveAutoActionType = (item) => {
-    if (division === 'cutting') {
+    const activeDivision = divisionRef.current;
+    if (activeDivision === 'cutting') {
       return item.status === 'Menunggu Cutting' ? 'mulai_cutting' : 'selesai_cutting';
     }
-    if (division === 'jahit') {
+    if (activeDivision === 'jahit') {
       return item.status === 'Proses Jahit' ? 'serah_qc' : 'ambil_jahit';
     }
-    if (division === 'qc') return 'proses_qc';
-    if (division === 'finishing') return 'selesai_finishing';
+    if (activeDivision === 'qc') return 'proses_qc';
+    if (activeDivision === 'finishing') return 'selesai_finishing';
     return 'auto_next';
   };
 
   // Simpan otomatis ke database tanpa form (khusus mode Mobile autoSubmit)
   const triggerAutoSubmit = async (item) => {
-    if (!item || !onActionSuccess || isProcessingRef.current) return;
+    if (!item || !onActionSuccessRef.current || isProcessingRef.current) return;
     isProcessingRef.current = true;
     setIsProcessing(true);
     try {
       const actionType = resolveAutoActionType(item);
-      const resultMsg = await onActionSuccess(item, actionType, currentUser);
+      const res = await onActionSuccessRef.current(item, actionType, currentUser);
+      const resultMsg = typeof res === 'string' ? res : res?.message;
+      const nextStatus = typeof res === 'object' && res ? res.nextStatus || '' : '';
+
+      savedItemsRef.current.set(String(item.id), {
+        noAntrian: item.noAntrian || `ANT-${item.id}`,
+        namaProduk: item.namaProduk || item.sku || '-',
+        nextStatus,
+        savedAt: Date.now(),
+      });
+      writeScanLock(divisionRef.current, item, nextStatus);
+      setSavedHistory((prev) => [
+        {
+          id: item.id,
+          noAntrian: item.noAntrian || `ANT-${item.id}`,
+          namaProduk: item.namaProduk || item.sku || '-',
+          nextStatus,
+        },
+        ...prev.filter((x) => String(x.id) !== String(item.id)),
+      ]);
+      lastCameraScanRef.current = {
+        raw: lastScannedRawRef.current,
+        time: Date.now(),
+      };
+
       playBeep('success');
       setAutoSavedCount((prev) => prev + 1);
       setScanAlert({
@@ -324,7 +495,7 @@ export default function ScannerModal({
         setScannedUnits([]);
         isProcessingRef.current = false;
         setIsProcessing(false);
-      }, 1300);
+      }, 1100);
     } catch (err) {
       playBeep('error');
       setScanAlert({
@@ -340,13 +511,14 @@ export default function ScannerModal({
         setScannedUnits([]);
         isProcessingRef.current = false;
         setIsProcessing(false);
-      }, 1600);
+      }, 1400);
     }
   };
 
   // Proses hasil scan QR / Barcode
   const handleCodeScanned = (rawCode, source = 'manual') => {
     if (!rawCode || isProcessingRef.current) return;
+    lastScannedRawRef.current = rawCode;
     const parsed = parseUnitQrValue(rawCode);
     if (!parsed) return;
 
@@ -361,6 +533,43 @@ export default function ScannerModal({
       });
       if (source !== 'manual') setScanQuery('');
       return;
+    }
+
+    // GUARD 1: Tolak QR SPK yang sudah di-scan & tersimpan di sesi ini -> langsung siap scan QR lain
+    const alreadySavedThisSession = savedItemsRef.current.get(String(found.id));
+    if (alreadySavedThisSession) {
+      playBeep('error');
+      setScanAlert({
+        type: 'warning',
+        text: `SUDAH TERSIMPAN! ${found.noAntrian} (${found.namaProduk || found.sku}) sudah di-scan & tersimpan. Arahkan ke QR produk lain.`,
+      });
+      setScanQuery('');
+      return;
+    }
+
+    // GUARD 2: Tolak QR yang sudah tersimpan di sesi sebelumnya (persistent lock) atau tidak sesuai tahap divisi
+    if (autoSubmitRef.current) {
+      const lockedInStorage = isItemLockedInStorage(divisionRef.current, found);
+      if (lockedInStorage) {
+        playBeep('error');
+        setScanAlert({
+          type: 'warning',
+          text: `SUDAH TERSIMPAN! ${found.noAntrian} (${found.namaProduk || found.sku}) sudah di-scan & tersimpan (${found.status}). Arahkan ke QR produk lain.`,
+        });
+        setScanQuery('');
+        return;
+      }
+
+      const eligibilityErr = getScanEligibilityError(found, divisionRef.current);
+      if (eligibilityErr) {
+        playBeep('error');
+        setScanAlert({
+          type: 'warning',
+          text: eligibilityErr,
+        });
+        setScanQuery('');
+        return;
+      }
     }
 
     // MODE QR PER-PCS (FORMAT UNIK: SPK|ID|SKU|P1/2)
@@ -482,6 +691,8 @@ export default function ScannerModal({
       triggerAutoSubmit(found);
     }
   };
+
+  handleCodeScannedRef.current = handleCodeScanned;
 
   const handleInputSubmit = (e) => {
     e.preventDefault();
@@ -667,11 +878,26 @@ export default function ScannerModal({
           )}
 
           {autoSubmit && (
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
-              <span>⚡ Mode Otomatis: Scan lengkap langsung simpan</span>
-              <span className="font-mono px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
-                {autoSavedCount} Tersimpan
-              </span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
+                <span>⚡ Mode Otomatis: Scan lengkap langsung simpan</span>
+                <span className="font-mono px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
+                  {autoSavedCount} Tersimpan
+                </span>
+              </div>
+              {savedHistory.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap px-1">
+                  <span className="text-[10px] font-bold text-slate-500">Sudah tersimpan:</span>
+                  {savedHistory.slice(0, 6).map((h) => (
+                    <span
+                      key={h.id}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-mono text-[10px] font-bold"
+                    >
+                      ✓ {h.noAntrian}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

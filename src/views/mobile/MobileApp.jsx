@@ -275,6 +275,27 @@ export default function MobileApp({
       item.status === 'Sedang Diproses' ? 'Proses Cutting' : item.status;
     const qty = Math.max(1, Number(item.qty) || 1);
 
+    if (
+      currentStatus === 'Menunggu Approval Gudang' ||
+      currentStatus === 'Selesai' ||
+      currentStatus === 'Selesai Gudang'
+    ) {
+      throw new Error(`SPK ${item.noAntrian} sudah berstatus "${currentStatus}" dan tidak bisa di-scan lagi.`);
+    }
+
+    if (userRole === 'cutting' && !['Menunggu Cutting', 'Draft', 'Proses Cutting'].includes(currentStatus)) {
+      throw new Error(`SPK ${item.noAntrian} sudah di tahap "${currentStatus}" (bukan tahap Cutting).`);
+    }
+    if (userRole === 'jahit' && !['Proses Cutting', 'Proses Jahit'].includes(currentStatus)) {
+      throw new Error(`SPK ${item.noAntrian} berstatus "${currentStatus}" (bukan tahap Jahit).`);
+    }
+    if (userRole === 'qc' && currentStatus !== 'Proses QC') {
+      throw new Error(`SPK ${item.noAntrian} berstatus "${currentStatus}" (bukan tahap QC).`);
+    }
+    if (userRole === 'finishing' && currentStatus !== 'Proses Finishing') {
+      throw new Error(`SPK ${item.noAntrian} berstatus "${currentStatus}" (bukan tahap Finishing).`);
+    }
+
     let nextStatusLabel = '';
 
     if (currentStatus === 'Menunggu Cutting' || currentStatus === 'Draft') {
@@ -332,7 +353,10 @@ export default function MobileApp({
     }
 
     await handleRefreshAntrean();
-    return `Tersimpan! ${item.noAntrian} (${item.namaProduk || item.sku}) → ${nextStatusLabel}`;
+    return {
+      message: `Tersimpan! ${item.noAntrian} (${item.namaProduk || item.sku}) → ${nextStatusLabel}`,
+      nextStatus: nextStatusLabel,
+    };
   };
 
   // KHUSUS ROLE CUTTING, QC, FINISHING DI MOBILE: TAMPILAN KERJA DIVISI + SCANNER KAMERA
@@ -507,6 +531,7 @@ export default function MobileApp({
                 products={products}
                 onOpenAddAntrean={() => setIsAddAntreanOpen(true)}
                 onNextStatus={handleOpenNextStatus}
+                onOpenScanner={() => setIsGlobalScannerOpen(true)}
                 isGudang={true}
               />
             )}
@@ -576,6 +601,7 @@ export default function MobileApp({
                   products={products}
                   onOpenAddAntrean={() => setIsAddAntreanOpen(true)}
                   onNextStatus={handleOpenNextStatus}
+                  onOpenScanner={() => setIsGlobalScannerOpen(true)}
                   isGudang={isGudang}
                   userRole={userRole}
                 />

@@ -10,6 +10,7 @@ export default function AntreanMobile({
   products = [],
   onOpenAddAntrean,
   onNextStatus,
+  onOpenScanner = null,
   isGudang = false,
   userRole = 'superadmin',
 }) {
@@ -241,7 +242,7 @@ export default function AntreanMobile({
         </div>
         <button
           type="button"
-          onClick={() => setIsScannerOpen(true)}
+          onClick={() => (onOpenScanner ? onOpenScanner() : setIsScannerOpen(true))}
           className="h-8.5 px-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 active:scale-95 text-white flex items-center gap-1.5 text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0"
           title="Scan SPK dengan Kamera HP"
         >
@@ -463,20 +464,23 @@ export default function AntreanMobile({
         )}
       </button>
 
-      {/* Modal Scanner SPK (Kamera HP) */}
-      <ScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        division={isCutting ? 'cutting' : 'general'}
-        antreanList={normalizedList}
-        currentUser={null}
-        onActionSuccess={(item) => {
-          setIsScannerOpen(false);
-          if (onNextStatus) {
-            onNextStatus(item);
-          }
-        }}
-      />
+      {/* Modal Scanner SPK (Cadangan jika AntreanMobile dirender terpisah) */}
+      {!onOpenScanner && (
+        <ScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          division={isCutting ? 'cutting' : 'general'}
+          antreanList={normalizedList}
+          currentUser={null}
+          autoSubmit={true}
+          onActionSuccess={(item) => {
+            setIsScannerOpen(false);
+            if (onNextStatus) {
+              onNextStatus(item);
+            }
+          }}
+        />
+      )}
 
       {/* Modal Detail Permintaan + Gambar Produk */}
       <DetailPermintaanModalMobile

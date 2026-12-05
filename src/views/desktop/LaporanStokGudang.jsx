@@ -894,23 +894,6 @@ export default function LaporanStokGudang({
     return { docTitle: activeTabMeta.title, periodeText, subtitleText, tableHtml, excelAoa };
   };
 
-  const previewPayload = useMemo(
-    () => generateReportPayload(),
-    [
-      activeTabLaporan,
-      selectedKategori,
-      selectedSku,
-      selectedBahanKode,
-      tglDari,
-      tglSampai,
-      products,
-      mutasiGudangJadiList,
-      antreanList,
-      bahan,
-      mutasiList,
-    ],
-  );
-
   const applyDatePreset = (preset) => {
     const now = new Date();
     const toIso = (d) => d.toISOString().slice(0, 10);
@@ -936,12 +919,13 @@ export default function LaporanStokGudang({
   };
 
   const handleCetakTargetBlank = () => {
-    openFormalReportWindow(previewPayload);
+    openFormalReportWindow(generateReportPayload());
   };
 
   const handleDownloadExcel = () => {
+    const payload = generateReportPayload();
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet(previewPayload.excelAoa);
+    const ws = XLSX.utils.aoa_to_sheet(payload.excelAoa);
     XLSX.utils.book_append_sheet(wb, ws, activeTabMeta.label.slice(0, 30));
     const safeName = activeTabMeta.title.replace(/\s+/g, '_');
     XLSX.writeFile(wb, `${safeName}_${tglDari}_sd_${tglSampai}.xlsx`);
@@ -965,7 +949,7 @@ export default function LaporanStokGudang({
               </span>
             </div>
             <p className="text-xs text-sky-100 mt-0.5">
-              Preview langsung format akuntansi, cetak A4 Landscape, dan export Excel (.xlsx)
+              Pilih jenis laporan, atur filter periode, lalu klik Cetak / PDF atau Export Excel (.xlsx)
             </p>
           </div>
         </div>
@@ -1299,31 +1283,6 @@ export default function LaporanStokGudang({
                   <span>Export Excel</span>
                 </button>
               </div>
-            </div>
-          </div>
-
-          {/* 3. LIVE PREVIEW TABEL LAPORAN (FORMAT SAMA PERSIS DENGAN HASIL CETAK) */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-black text-slate-900 uppercase">
-                  {previewPayload.docTitle}
-                </div>
-                <div className="text-[11px] font-bold text-slate-600">
-                  {previewPayload.periodeText}
-                  {previewPayload.subtitleText ? ` • ${previewPayload.subtitleText}` : ''}
-                </div>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-sky-100 text-[#004a73] text-[10px] font-extrabold uppercase">
-                Live Preview
-              </span>
-            </div>
-
-            <div className="p-3 overflow-x-auto max-h-[460px] overflow-y-auto">
-              <div
-                className="formal-report-preview"
-                dangerouslySetInnerHTML={{ __html: previewPayload.tableHtml }}
-              />
             </div>
           </div>
         </div>

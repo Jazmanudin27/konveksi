@@ -36,6 +36,14 @@ router.get('/', async (req, res) => {
 // POST create mutasi bahan (Header + Items)
 router.post('/', async (req, res) => {
   const { noBukti, tgl, noReff, jenisMutasi, keterangan, items } = req.body;
+  const validItems = Array.isArray(items)
+    ? items.filter((item) => Number(item.qty || 0) > 0)
+    : [];
+
+  if (validItems.length === 0) {
+    return res.status(400).json({ error: 'Tidak ada item bahan dengan qty > 0 untuk disimpan.' });
+  }
+
   const connection = await pool.getConnection();
 
   try {
@@ -47,22 +55,20 @@ router.post('/', async (req, res) => {
     );
     const mutasiId = headerResult.insertId;
 
-    if (Array.isArray(items)) {
-      for (const item of items) {
-        await connection.query(
-          'INSERT INTO mutasi_bahan_item (mutasi_id, no_bukti, kode_bahan, nama_bahan, satuan, qty, harga, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [
-            mutasiId,
-            noBukti,
-            item.kode_bahan || item.kodeBahan,
-            item.nama_bahan || item.namaBahan,
-            item.satuan,
-            Number(item.qty || 0),
-            Number(item.harga || 0),
-            Number(item.total || 0)
-          ]
-        );
-      }
+    for (const item of validItems) {
+      await connection.query(
+        'INSERT INTO mutasi_bahan_item (mutasi_id, no_bukti, kode_bahan, nama_bahan, satuan, qty, harga, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          mutasiId,
+          noBukti,
+          item.kode_bahan || item.kodeBahan,
+          item.nama_bahan || item.namaBahan,
+          item.satuan,
+          Number(item.qty || 0),
+          Number(item.harga || 0),
+          Number(item.total || 0)
+        ]
+      );
     }
 
     await connection.commit();

@@ -317,7 +317,7 @@ router.post('/', async (req, res) => {
           if (!satuan) satuan = bhnDb.satuan;
         }
       }
-      const perPcs = Number(b.qtyPerPcs) || 0;
+      const perPcs = Number(b.qtyPerPcs ?? b.qty) || 0;
       const totBahan = Number(b.totalKebutuhan) || Number((perPcs * targetQty).toFixed(2));
       calculatedBiayaBahan += (totBahan * harga);
       enrichedKebutuhan.push({
@@ -389,7 +389,11 @@ router.post('/', async (req, res) => {
     }
 
     // 2. POTONG STOK BAHAN BAKU OTOMATIS & CATAT MUTASI BAHAN (KELUAR)
-    if (enrichedKebutuhan.length > 0) {
+    // Hanya simpan ke mutasi_bahan jika ada minimal 1 item dengan qty > 0
+    const validMutasiItems = enrichedKebutuhan.filter(
+      (item) => (Number(item.totalKebutuhan) || 0) > 0
+    );
+    if (validMutasiItems.length > 0) {
       try {
         const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
         const randNo = Math.floor(100 + Math.random() * 900);
@@ -407,8 +411,8 @@ router.post('/', async (req, res) => {
         );
         const mutasiId = mutasiHeader.insertId;
 
-        // Loop setiap bahan: kurangi stok di tabel bahan & catat ke mutasi_bahan_item
-        for (const item of enrichedKebutuhan) {
+        // Loop setiap bahan valid (> 0): kurangi stok di tabel bahan & catat ke mutasi_bahan_item
+        for (const item of validMutasiItems) {
           const qtyPotong = Number(item.totalKebutuhan) || 0;
           if (qtyPotong <= 0) continue;
 

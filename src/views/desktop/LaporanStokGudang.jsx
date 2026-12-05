@@ -1233,8 +1233,8 @@ export default function LaporanStokGudang({
                 </div>
               )}
 
-              {/* Filter Rentang Tanggal (susun vertikal ke bawah) */}
-              <div className="space-y-3">
+              {/* Filter Rentang Tanggal (2 kolom sejajar) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />

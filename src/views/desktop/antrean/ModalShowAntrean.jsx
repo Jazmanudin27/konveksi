@@ -54,7 +54,7 @@ function getStatusBadgeClass(status) {
 
 function InfoRow({ label, value, mono = false }) {
   return (
-    <div className="flex items-start justify-between gap-3 py-1.5 text-[13px]">
+    <div className="flex items-center justify-between gap-3 py-1 text-xs leading-tight">
       <span className="text-slate-500 font-medium shrink-0">{label}</span>
       <div
         className={`text-right font-semibold text-slate-800 break-words min-w-0 ${
@@ -501,11 +501,11 @@ export default function ModalShowAntrean({
                   </span>
                 </div>
 
-                <div className="px-3 py-0.5 divide-y divide-slate-100">
+                <div className="px-2.5 py-0 divide-y divide-slate-100">
                   <InfoRow
                     label="No. Antrian"
                     value={
-                      <span className="font-mono font-bold text-[#0284c7] bg-[#eff6ff] px-2 py-0.5 rounded border border-[#bfdbfe] inline-block">
+                      <span className="font-mono font-bold text-[#0284c7] bg-[#eff6ff] px-2 py-[1px] rounded border border-[#bfdbfe] inline-block">
                         {antrean.noAntrian}
                       </span>
                     }
@@ -514,7 +514,7 @@ export default function ModalShowAntrean({
                     label="Status Tahapan"
                     value={
                       <span
-                        className={`inline-block px-2 py-0.5 rounded text-[10.5px] font-extrabold border ${getStatusBadgeClass(
+                        className={`inline-block px-2 py-[1px] rounded text-[10.5px] font-extrabold border ${getStatusBadgeClass(
                           antrean.status
                         )}`}
                       >
@@ -526,7 +526,7 @@ export default function ModalShowAntrean({
                     label="Prioritas"
                     value={
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-extrabold border ${
+                        className={`inline-flex items-center px-2 py-[1px] rounded text-[10.5px] font-extrabold border ${
                           isUrgent
                             ? 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
                             : 'bg-[#eff6ff] text-[#1d4ed8] border-[#bfdbfe]'
@@ -558,7 +558,7 @@ export default function ModalShowAntrean({
                   <InfoRow
                     label="No. Referensi / PO"
                     value={
-                      <span className="font-mono font-semibold text-slate-800 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 inline-block">
+                      <span className="font-mono font-semibold text-slate-800 bg-slate-50 px-2 py-[1px] rounded border border-slate-200 inline-block">
                         {antrean.noReff || '-'}
                       </span>
                     }
@@ -602,11 +602,11 @@ export default function ModalShowAntrean({
                   </div>
                 )}
 
-                <div className="px-3 py-0.5 divide-y divide-slate-100">
+                <div className="px-2.5 py-0 divide-y divide-slate-100">
                   <InfoRow
                     label="Kode SKU"
                     value={
-                      <span className="font-mono font-bold text-[#0284c7] bg-sky-50 px-2 py-0.5 rounded border border-sky-200 inline-block">
+                      <span className="font-mono font-bold text-[#0284c7] bg-sky-50 px-2 py-[1px] rounded border border-sky-200 inline-block">
                         {antrean.sku}
                       </span>
                     }
@@ -648,7 +648,7 @@ export default function ModalShowAntrean({
                         label="Estimasi Margin"
                         value={
                           <span
-                            className={`px-2 py-0.5 rounded font-mono font-bold text-[10.5px] ${
+                            className={`px-2 py-[1px] rounded font-mono font-bold text-[10.5px] ${
                               hppShowData.profitPerPcs >= 0
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : 'bg-rose-50 text-rose-700 border border-rose-200'

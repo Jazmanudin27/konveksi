@@ -112,15 +112,9 @@
   border-top: 1.5px solid var(--report-border-color) !important;
 }
 
-/* Skala global lebih ringkas (form, button, tabel, kartu, modal ikut mengecil proporsional) */
+/* Skala global standar (font, button, form, tabel, kartu & modal proporsional nyaman dibaca) */
 html {
-  font-size: 14.5px;
-}
-
-@media (min-width: 768px) {
-  html {
-    font-size: 13.5px;
-  }
+  font-size: 16px;
 }
 
 /* Sidebar: font menu tetap 12px agar mudah dibaca */

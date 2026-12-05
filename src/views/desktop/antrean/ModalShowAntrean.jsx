@@ -54,7 +54,7 @@ function getStatusBadgeClass(status) {
 
 function InfoRow({ label, value, mono = false }) {
   return (
-    <div className="flex items-start justify-between gap-3 py-2 text-xs">
+    <div className="flex items-start justify-between gap-3 py-2 text-[13px]">
       <span className="text-slate-500 font-medium shrink-0">{label}</span>
       <div
         className={`text-right font-semibold text-slate-800 break-words min-w-0 ${
@@ -69,7 +69,7 @@ function InfoRow({ label, value, mono = false }) {
 
 function StageField({ label, value, mono = false, valueClass = 'text-slate-800' }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100 last:border-b-0 text-xs">
+    <div className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 last:border-b-0 text-[13px]">
       <span className="text-slate-500 font-medium shrink-0">{label}</span>
       <span
         className={`text-right font-bold truncate ${mono ? 'font-mono' : ''} ${valueClass}`}
@@ -262,12 +262,12 @@ export default function ModalShowAntrean({
   return (
     <div className="fixed inset-0 z-50 bg-[#edf1f7] flex flex-col overflow-hidden animate-fade-in font-sans">
       {/* 1. TOP NAVBAR FULL SCREEN */}
-      <div className="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0">
+      <div className="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="flex items-center gap-1.5 px-3 py-1 bg-white/15 hover:bg-white/25 text-white rounded-md text-xs font-bold transition-all cursor-pointer border border-white/20 shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-md text-xs font-bold transition-all cursor-pointer border border-white/20 shadow-xs"
             title="Kembali ke Daftar Antrean"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -295,7 +295,7 @@ export default function ModalShowAntrean({
               onClick={() => {
                 if (onSerahCutting) onSerahCutting(antrean);
               }}
-              className="flex items-center gap-1 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
             >
               <Scissors className="w-3.5 h-3.5" />
               <span>{antrean.tglSerahCutting ? 'Update Cutting' : 'Serahkan Cutting'}</span>
@@ -311,7 +311,7 @@ export default function ModalShowAntrean({
               onClick={() => {
                 if (onSerahJahit) onSerahJahit(antrean);
               }}
-              className="flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
             >
               <SewingMachineIcon className="w-3.5 h-3.5" />
               <span>{antrean.tglSerahJahit ? 'Update Jahit' : 'Serahkan Jahit'}</span>
@@ -325,7 +325,7 @@ export default function ModalShowAntrean({
               onClick={() => {
                 if (onSerahQc) onSerahQc(antrean);
               }}
-              className="flex items-center gap-1 px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Serahkan ke QC</span>
@@ -339,7 +339,7 @@ export default function ModalShowAntrean({
               onClick={() => {
                 if (onSelesaiFinishing) onSelesaiFinishing(antrean);
               }}
-              className="flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
               title="Serahkan Hasil Pengerjaan Finishing ke Tim Gudang Jadi (Step 6 SOP)"
             >
               <Send className="w-3.5 h-3.5" />
@@ -352,7 +352,7 @@ export default function ModalShowAntrean({
                 onClick={() => {
                   if (onSerahFinishing) onSerahFinishing(antrean);
                 }}
-                className="flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+                className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
               >
                 <PackageCheck className="w-3.5 h-3.5" />
                 <span>Hasil QC &amp; Finishing</span>
@@ -364,7 +364,7 @@ export default function ModalShowAntrean({
             <button
               type="button"
               onClick={onEdit}
-              className="flex items-center gap-1 px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
             >
               <Pencil className="w-3.5 h-3.5" />
               <span>Edit Antrean</span>
@@ -375,7 +375,7 @@ export default function ModalShowAntrean({
               onClick={() => {
                 if (onRollbackTahap) onRollbackTahap(antrean);
               }}
-              className="flex items-center gap-1 px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
               title="Batalkan ke Tahap Sebelumnya (Undo jika salah proses)"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -387,7 +387,7 @@ export default function ModalShowAntrean({
           <button
             type="button"
             onClick={() => setIsShareOpen(true)}
-            className="flex items-center gap-1 px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
+            className="flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-md text-xs font-bold transition-all cursor-pointer shadow-xs"
             title="Bagikan Tautan Tracking Live ke Customer"
           >
             <Share2 className="w-3.5 h-3.5" />
@@ -397,7 +397,7 @@ export default function ModalShowAntrean({
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-md bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20"
+            className="w-8 h-8 rounded-md bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20"
             title="Tutup Halaman Penuh"
           >
             <X className="w-4 h-4" />
@@ -1219,7 +1219,7 @@ export default function ModalShowAntrean({
       </div>
 
       {/* 3. BOTTOM BAR */}
-      <div className="bg-white border-t border-[#cbd5e1] px-3 sm:px-4 py-1.5 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-md shrink-0">
+      <div className="bg-white border-t border-[#cbd5e1] px-3 sm:px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-md shrink-0">
         <div className="flex items-center gap-3 text-xs">
           <div className="text-slate-500 font-medium">
             No Antrean: <span className="font-mono font-bold text-slate-800">{antrean.noAntrian}</span>
@@ -1233,7 +1233,7 @@ export default function ModalShowAntrean({
         <button
           type="button"
           onClick={onClose}
-          className="flex items-center gap-1.5 px-3 py-1 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-md shadow-xs transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white rounded-md shadow-xs transition-all cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Kembali ke Daftar Antrean</span>

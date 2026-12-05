@@ -54,7 +54,7 @@ function getStatusBadgeClass(status) {
 
 function InfoRow({ label, value, mono = false }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1 text-xs leading-tight">
+    <div className="ui-kv-row flex items-center justify-between gap-3">
       <span className="text-slate-500 font-medium shrink-0">{label}</span>
       <div
         className={`text-right font-semibold text-slate-800 break-words min-w-0 ${
@@ -69,7 +69,7 @@ function InfoRow({ label, value, mono = false }) {
 
 function StageField({ label, value, mono = false, valueClass = 'text-slate-800' }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100 last:border-b-0 text-[13px]">
+    <div className="ui-kv-row flex items-center justify-between gap-3 border-b border-slate-100 last:border-b-0">
       <span className="text-slate-500 font-medium shrink-0">{label}</span>
       <span
         className={`text-right font-bold truncate ${mono ? 'font-mono' : ''} ${valueClass}`}
@@ -407,10 +407,10 @@ export default function ModalShowAntrean({
 
       {/* 2. BODY CONTAINER MASTER-DETAIL */}
       <div className="flex-1 overflow-y-auto min-h-0">
-        <div className="max-w-[1440px] mx-auto w-full p-2 sm:p-2.5 space-y-2">
+        <div className="max-w-[1440px] mx-auto w-full ui-detail-wrap">
           {/* STRIP KPI RINGKASAN ATAS (4 KARTU SEJAJAR) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-            <div className="bg-white border border-slate-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 ui-grid-gap">
+            <div className="ui-card ui-card-body flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Target Produksi
@@ -427,7 +427,7 @@ export default function ModalShowAntrean({
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
+            <div className="ui-card ui-card-body flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Total Biaya Bahan
@@ -444,7 +444,7 @@ export default function ModalShowAntrean({
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
+            <div className="ui-card ui-card-body flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Upah Borongan
@@ -461,7 +461,7 @@ export default function ModalShowAntrean({
               </div>
             </div>
 
-            <div className="bg-white border border-emerald-200 rounded-lg p-2.5 shadow-2xs flex items-center justify-between gap-2.5">
+            <div className="ui-card ui-card-body border-emerald-200 flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
                   Estimasi HPP / Pcs
@@ -480,12 +480,12 @@ export default function ModalShowAntrean({
           </div>
 
           {/* GRID UTAMA 2 KOLOM: KIRI IDENTITAS & PRODUK (4 KOL), KANAN PROGRES & BAHAN (8 KOL) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 ui-grid-gap items-start">
             {/* KOLOM KIRI: INFORMASI ANTREAN & SPESIFIKASI PRODUK */}
-            <div className="lg:col-span-4 space-y-2">
+            <div className="lg:col-span-4 ui-stack-gap">
               {/* KARTU 1: INFORMASI ANTREAN & SPK */}
-              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
-                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="ui-card overflow-hidden">
+                <div className="ui-card-header bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <ReceiptText className="w-4 h-4 text-[#0284c7] shrink-0" />
                     <h4 className="font-bold text-xs text-slate-800 truncate">
@@ -501,7 +501,7 @@ export default function ModalShowAntrean({
                   </span>
                 </div>
 
-                <div className="px-2.5 py-0 divide-y divide-slate-100">
+                <div className="ui-kv-list divide-y divide-slate-100">
                   <InfoRow
                     label="No. Antrian"
                     value={
@@ -571,8 +571,8 @@ export default function ModalShowAntrean({
               </div>
 
               {/* KARTU 2: SPESIFIKASI MODEL PRODUK */}
-              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
-                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="ui-card overflow-hidden">
+                <div className="ui-card-header bg-[#f8fafc] border-b border-slate-200 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Shirt className="w-4 h-4 text-[#0284c7] shrink-0" />
                     <h4 className="font-bold text-xs text-slate-800 truncate">
@@ -585,7 +585,7 @@ export default function ModalShowAntrean({
                 </div>
 
                 {productImage && (
-                  <div className="px-3 py-2 border-b border-slate-100 flex items-center gap-2.5 bg-slate-50/60">
+                  <div className="ui-card-body border-b border-slate-100 flex items-center gap-2.5 bg-slate-50/60">
                     <img
                       src={productImage}
                       alt={displayName}
@@ -602,7 +602,7 @@ export default function ModalShowAntrean({
                   </div>
                 )}
 
-                <div className="px-2.5 py-0 divide-y divide-slate-100">
+                <div className="ui-kv-list divide-y divide-slate-100">
                   <InfoRow
                     label="Kode SKU"
                     value={
@@ -667,10 +667,10 @@ export default function ModalShowAntrean({
             </div>
 
             {/* KOLOM KANAN: ALUR PROGRES TAHAPAN + BAHAN & RINCIAN BIAYA */}
-            <div className="lg:col-span-8 space-y-2">
+            <div className="lg:col-span-8 ui-stack-gap">
               {/* KARTU 3: ALUR & PROGRES TAHAPAN PRODUKSI */}
-              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
-                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="ui-card overflow-hidden">
+                <div className="ui-card-header bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-[#0284c7]" />
                     <h4 className="font-bold text-xs text-slate-800">
@@ -1034,8 +1034,8 @@ export default function ModalShowAntrean({
               </div>
 
               {/* KARTU 4: BAHAN BAKU & RINCIAN BIAYA (TABBED) */}
-              <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
-                <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="ui-card overflow-hidden">
+                <div className="ui-card-header bg-[#f8fafc] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Layers className="w-4 h-4 text-[#0284c7] shrink-0" />
                     <h4 className="font-bold text-xs text-slate-800 truncate">

@@ -1,12 +1,35 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap');
 @import "tailwindcss";
 
-@theme {
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+@theme inline {
+  --font-sans: var(--app-font-family);
+  --font-mono: var(--app-font-family);
 }
 
-/* CSS Variables Standar Laporan Formal (bisa dipakai di semua halaman laporan & modal) */
+/* CSS Variables Global Template (Font, Padding, Jarak & Laporan) */
 :root {
+  /* ===== 1. FONT SERAGAM GLOBAL ===== */
+  --app-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --app-font-base: 13px;
+  --app-font-label: 12px;
+  --app-font-table-th: 11px;
+  --app-font-table-td: 12.5px;
+  --app-font-sidebar: 12px;
+  --app-font-sidebar-group: 11px;
+
+  /* ===== 2. PADDING & JARAK TEMPLATE GLOBAL ===== */
+  --app-page-pad: 10px;
+  --app-section-gap: 8px;
+  --app-card-pad-x: 12px;
+  --app-card-pad-y: 7px;
+  --app-row-pad-y: 4px;
+  --app-table-th-pad-y: 7px;
+  --app-table-th-pad-x: 10px;
+  --app-table-td-pad-y: 6px;
+  --app-table-td-pad-x: 10px;
+  --app-radius-card: 8px;
+
+  /* ===== 3. WARNA LAPORAN FORMAL ===== */
   --report-header-bg: #004a73;
   --report-header-bg-hover: #003958;
   --report-header-color: #ffffff;
@@ -69,22 +92,25 @@
 .formal-report-preview th,
 .formal-report-preview td {
   border: 1px solid var(--report-border-color) !important;
-  padding: 4px 7px;
+  padding: 4px 7px !important;
   white-space: nowrap;
 }
 
 .formal-report-preview thead th {
   background-color: var(--report-header-bg) !important;
   color: var(--report-header-color) !important;
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif !important;
   font-weight: 700;
   text-align: center;
   text-transform: uppercase;
-  font-size: 10.5px;
+  font-size: 10.5px !important;
 }
 
 .formal-report-preview tbody td {
   background-color: var(--report-body-bg) !important;
   color: #111827;
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif !important;
+  font-size: 11px !important;
 }
 
 .formal-report-preview tbody tr:hover td {
@@ -117,31 +143,87 @@ html {
   font-size: 16px;
 }
 
-/* Sidebar: font menu tetap 12px agar mudah dibaca */
+/* Sidebar: font menu pakai variabel global agar mudah dibaca */
 aside .text-xs,
 aside button,
 aside button span {
-  font-size: 12px !important;
+  font-size: var(--app-font-sidebar) !important;
 }
 
 aside .text-\[9px\],
 aside .text-\[9\.5px\],
 aside .text-\[10\.5px\] {
-  font-size: 11px !important;
+  font-size: var(--app-font-sidebar-group) !important;
+}
+
+body,
+button,
+input,
+select,
+textarea,
+table {
+  font-family: var(--app-font-family);
+}
+
+.font-mono {
+  font-family: var(--app-font-family) !important;
+  font-variant-numeric: tabular-nums;
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   letter-spacing: -0.01em;
   background-color: #b4b4b4;
   color: #0f172a;
+}
+
+/* Reusable Variable-Driven UI Template Classes */
+.ui-detail-wrap {
+  padding: var(--app-page-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-section-gap);
+}
+
+.ui-grid-gap {
+  gap: var(--app-section-gap);
+}
+
+.ui-stack-gap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-section-gap);
+}
+
+.ui-card {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--app-radius-card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.ui-card-header {
+  padding: var(--app-card-pad-y) var(--app-card-pad-x);
+}
+
+.ui-card-body {
+  padding: var(--app-card-pad-y) var(--app-card-pad-x);
+}
+
+.ui-kv-list {
+  padding: 0 var(--app-card-pad-x);
+}
+
+.ui-kv-row {
+  padding: var(--app-row-pad-y) 0;
+  font-size: var(--app-font-label);
+  line-height: 1.35;
 }
 
 /* Card & Table Contrast Helpers */
 .pm-card {
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 10px;
+  border-radius: var(--app-radius-card);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
@@ -154,18 +236,31 @@ div[class*="bg-white"][class*="rounded-lg"] {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
 }
 
-/* Modern Crisp Bordered Table (Global untuk semua tabel data) */
-table {
+/* Modern Crisp Bordered Table (Global untuk semua tabel data aplikasi) */
+table:not(.formal-report-table) {
   border-collapse: collapse;
+  font-family: var(--app-font-family);
+  font-size: var(--app-font-table-td);
 }
 
-table thead th {
+table:not(.formal-report-table) thead th {
+  font-family: var(--app-font-family);
+  font-size: var(--app-font-table-th);
+  padding: var(--app-table-th-pad-y) var(--app-table-th-pad-x);
   border-bottom: 1.5px solid #334155;
   border-right: 1px solid rgba(148, 163, 184, 0.28);
 }
 
-table thead th:last-child {
+table:not(.formal-report-table) thead th:last-child {
   border-right: none;
+}
+
+table:not(.formal-report-table) tbody td,
+table:not(.formal-report-table) tfoot td {
+  font-family: var(--app-font-family);
+  font-size: var(--app-font-table-td);
+  font-variant-numeric: tabular-nums;
+  padding: var(--app-table-td-pad-y) var(--app-table-td-pad-x);
 }
 
 table tbody td {

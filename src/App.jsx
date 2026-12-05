@@ -590,6 +590,9 @@ export default function App() {
               products={products}
               mutasiGudangJadiList={mutasiGudangJadiList}
               categories={categories}
+              antreanList={antreanList}
+              bahan={bahan}
+              mutasiList={mutasiList}
             />
           )}
           {activeMenu === 'pembayaran-upah' && (
